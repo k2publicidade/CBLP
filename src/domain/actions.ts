@@ -4,7 +4,7 @@
 import type { Db } from '../data/db'
 import type {
   Announcement, Certificate, Course, Demand, DemandEvent, DemandFlow, DemandStatus, DocumentRec, Execution, Notification,
-  Plan, PlanItem, Priority, ProfileId, Session, Situacao, VideoUpload, Vinculo, ImportReport,
+  Plan, PlanItem, Priority, ProfileId, Session, Situacao, VideoUpload, Vinculo, ImportReport, Institution,
 } from '../data/types'
 import * as P from '../data/permissions'
 
@@ -67,6 +67,11 @@ function markAllRead(db: Db, c: ActionCtx) {
 
 // ---------------- Fase 1: cadastro e vínculos ----------------
 
+export function defaultPowers(db: Db, institutionId: string) {
+  const fed = db.institutions.find((i) => i.id === institutionId)?.type === 'federacao'
+  return fed ? ['gerir_vinculos', 'enviar_demandas', 'ver_indicadores', 'importar_lote', 'enviar_comunicados'] : ['gerir_vinculos', 'enviar_demandas', 'ver_indicadores', 'importar_lote']
+}
+
 export interface SignupArgs { id?: string; name: string; birth: string; email: string; phone: string; city: string; uf: string; cpf?: string; profile: ProfileId; institutionId: string; coachId?: string; category?: string; guardian?: { name: string; email: string; relation: string } }
 
 function signup(db: Db, c: ActionCtx, p: SignupArgs) {
@@ -109,7 +114,10 @@ function setPersonStatus(db: Db, c: ActionCtx, a: { id: string; to: Situacao; re
   const target = must(db.people.find((p) => p.id === a.id), 'Cadastro')
   if (a.to !== 'ativo' && !clean(a.reason)) throw new Invalid('Informe o motivo.')
   db.people = db.people.map((p) => (p.id === a.id ? { ...p, status: a.to, statusHistory: [...p.statusHistory, { at: c.now, by: c.userId, from: p.status, to: a.to, reason: a.reason ? clean(a.reason, 500) : undefined }] } : p))
-  if (a.to === 'ativo') db.grants = db.grants.map((g) => (g.personId === a.id && (g.status === 'pendente' || g.status === 'complementacao') && g.profile !== 1 && g.profile !== 2 ? { ...g, status: 'ativo', history: [...g.history, { at: c.now, by: c.userId, to: 'ativo' }] } : g))
+  if (a.to === 'ativo') {
+    db.grants = db.grants.map((g) => (g.personId === a.id && (g.status === 'pendente' || g.status === 'complementacao') && g.profile !== 1 && g.profile !== 2 ? { ...g, status: 'ativo', history: [...g.history, { at: c.now, by: c.userId, to: 'ativo' }] } : g))
+    db.representations = db.representations.map((r) => (r.personId === a.id && r.status === 'pendente' ? { ...r, status: 'ativo', powers: defaultPowers(db, r.institutionId) } : r))
+  }
   audit(db, c, `Alterou situação para ${a.to}`, target.name, a.reason)
   notify(db, c, [a.id, ...guardiansOf(db, a.id)], { kind: 'cadastro', title: a.to === 'ativo' ? 'Cadastro aprovado' : a.to === 'complementacao' ? 'Seu cadastro precisa de complemento' : 'Situação cadastral alterada', body: a.reason ?? 'Abra para ver os detalhes.', route: { name: 'meu-cadastro' } })
 }
@@ -211,6 +219,50 @@ function importBatch(db: Db, c: ActionCtx, a: { report: Omit<ImportReport, 'id' 
   db.imports = [{ ...a.report, fileName: clean(a.report.fileName, 160), id: c.uid('imp'), at: c.now, by: c.userId }, ...db.imports]
   audit(db, c, 'Importou cadastros em lote', a.report.fileName, `${a.report.accepted} aceitos · ${a.report.rejected} rejeitados · ${a.report.review} em revisão`)
   notify(db, c, staffOf(db, 's_reg'), { kind: 'cadastro', title: 'Lote importado para análise', body: `${a.report.accepted + a.report.review} cadastros de ${instShort(db, a.report.institutionId)}`, route: { name: 'cadastros' } })
+}
+
+function createInstitution(db: Db, c: ActionCtx, a: { id?: string; name: string; shortName: string; type: Institution['type']; cnpj?: string; uf: string; city: string; parentId?: string; email?: string; phone?: string; affiliationUntil?: string }) {
+  const ctx = pctx(db, c)
+  const gestor = P.has(ctx, 1) || P.canReviewRegistrations(ctx)
+  const scope = P.scopeInstitutionIds(ctx)
+  if (a.type === 'confederacao') throw new Forbidden('Já existe a confederação.')
+  if (a.type === 'federacao') need(gestor, 'Só a CBLP cadastra federações.')
+  else need(gestor || (P.has(ctx, 8) && !!a.parentId && scope !== 'all' && scope.includes(a.parentId)), 'Cadastre entidades só na sua federação.')
+  if (clean(a.name).length < 3 || clean(a.shortName).length < 2 || !/^[A-Z]{2}$/.test(a.uf)) throw new Invalid('Preencha nome, sigla e UF.')
+  if (a.cnpj && db.institutions.some((i) => i.cnpj && i.cnpj.replace(/\D/g, '') === a.cnpj!.replace(/\D/g, ''))) throw new Invalid('Já existe instituição com este CNPJ.')
+  const parentId = a.type === 'federacao' ? db.institutions.find((i) => i.type === 'confederacao')?.id : a.parentId
+  if (a.type !== 'federacao') need(db.institutions.some((i) => i.id === parentId && i.type === 'federacao'), 'Escolha a federação.')
+  const id = a.id && /^i_[a-z0-9]{6,}$/.test(a.id) && !db.institutions.some((i) => i.id === a.id) ? a.id : c.uid('i')
+  db.institutions = [...db.institutions, { id, name: clean(a.name, 160), shortName: clean(a.shortName, 40), type: a.type, cnpj: a.cnpj ? clean(a.cnpj, 20) : undefined, uf: a.uf, city: clean(a.city, 80), parentId, email: a.email ? clean(a.email, 160) : undefined, phone: a.phone ? clean(a.phone, 40) : undefined, status: gestor ? 'ativo' : 'pendente', affiliation: a.affiliationUntil ? { status: gestor ? 'ativo' : 'pendente', validUntil: a.affiliationUntil } : undefined }]
+  audit(db, c, 'Cadastrou instituição', clean(a.shortName, 40), `${a.type} · ${a.city}/${a.uf}`)
+  if (!gestor) notify(db, c, staffOf(db, 's_reg'), { kind: 'cadastro', title: 'Instituição aguardando análise', body: clean(a.name, 120), route: { name: 'instituicao', id } })
+  return id
+}
+
+function setInstitutionStatus(db: Db, c: ActionCtx, a: { id: string; to: Situacao; reason?: string; affiliationUntil?: string }) {
+  need(P.has(pctx(db, c), 1) || P.canReviewRegistrations(pctx(db, c)), 'Só a CBLP altera a situação de instituições.')
+  const inst = must(db.institutions.find((i) => i.id === a.id), 'Instituição')
+  if (a.to !== 'ativo' && !clean(a.reason)) throw new Invalid('Informe o motivo.')
+  db.institutions = db.institutions.map((i) => (i.id === a.id ? { ...i, status: a.to, affiliation: a.affiliationUntil ? { status: a.to, validUntil: a.affiliationUntil } : i.affiliation ? { ...i.affiliation, status: a.to } : undefined } : i))
+  audit(db, c, `Instituição ${a.to}`, inst.shortName, a.reason)
+}
+
+function invitePerson(db: Db, c: ActionCtx, a: { id?: string; name: string; email: string; profile: ProfileId; institutionId: string; sectorId?: string; role?: string }) {
+  const ctx = pctx(db, c)
+  need(P.has(ctx, 1) || P.canReviewRegistrations(ctx), 'Só a CBLP convida pessoas.')
+  if ((a.profile === 1 || a.profile === 2) && !P.has(ctx, 1)) throw new Forbidden('Só o gestor inclui pessoas na gestão ou na equipe interna.')
+  const email = clean(a.email, 160).toLowerCase()
+  if (!/^\S+@\S+\.\S+$/.test(email) || clean(a.name).split(' ').length < 2) throw new Invalid('Informe nome completo e e-mail.')
+  if (db.people.some((p) => p.email.toLowerCase() === email)) throw new Invalid('Já existe uma conta com este e-mail.')
+  must(db.institutions.find((i) => i.id === a.institutionId), 'Instituição')
+  if (a.profile === 2) must(db.sectors.find((s) => s.id === a.sectorId), 'Setor')
+  const id = a.id && /^p_[a-z0-9]{6,}$/.test(a.id) && !db.people.some((p) => p.id === a.id) ? a.id : c.uid('p')
+  const seq = 28100 + db.people.length
+  db.people = [...db.people, { id, name: clean(a.name, 120), birth: '', email, phone: '', city: '', uf: db.institutions.find((i) => i.id === a.institutionId)?.uf ?? '', cblpId: `CBLP-0${seq}`, status: 'ativo', statusHistory: [{ at: c.now, by: c.userId, to: 'ativo', reason: 'Convite da CBLP' }], createdAt: c.now, avatarHue: (seq * 47) % 360, mfaEnabled: [1, 2, 8, 9].includes(a.profile) }]
+  db.grants = [...db.grants, { id: c.uid('g'), personId: id, profile: a.profile, institutionId: a.institutionId, sectorId: a.profile === 2 ? a.sectorId : undefined, scope: a.profile === 1 || a.profile === 2 ? 'nacional' : undefined, status: 'ativo', start: c.now.slice(0, 10), grantedBy: c.userId, history: [{ at: c.now, by: c.userId, to: 'ativo', reason: 'Convite' }] }]
+  if (a.profile === 8 || a.profile === 9) db.representations = [...db.representations, { id: c.uid('r'), personId: id, institutionId: a.institutionId, role: clean(a.role ?? 'Representante', 60), powers: defaultPowers(db, a.institutionId), start: c.now.slice(0, 10), status: 'ativo' }]
+  audit(db, c, 'Convidou pessoa', clean(a.name, 120), `Perfil ${a.profile} · ${instShort(db, a.institutionId)}`)
+  return id
 }
 
 // ---------------- Fase 2: demandas ----------------
@@ -532,7 +584,7 @@ function saveCourse(db: Db, c: ActionCtx, a: { course: Course }) {
 
 export const ACTIONS = {
   setActing, log, markRead, markAllRead,
-  signup, updatePerson, setPersonStatus, requestVinculo, setVinculoStatus, grantRole, setGrantStatus, upsertDocument, reviewDocument, importBatch,
+  signup, updatePerson, setPersonStatus, createInstitution, setInstitutionStatus, invitePerson, requestVinculo, setVinculoStatus, grantRole, setGrantStatus, upsertDocument, reviewDocument, importBatch,
   createDemand, addDemandEvent, changeDemandStatus, assignDemand, forwardDemand, markDemandRead, sendAnnouncement, readAnnouncement,
   savePlan, publishPlan, updateSession, registerExecution, addFeedback, addVideo, retryVideo, syncOffline,
   enroll, approveEnrollment, completeLesson, openLesson, submitQuiz, setCertificateStatus, saveCourse,

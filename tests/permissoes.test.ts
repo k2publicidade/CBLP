@@ -226,3 +226,35 @@ describe('Fase 4 · cursos', () => {
     expect(() => w.as('p_fernanda', 'setCertificateStatus', { id: 'cert1', status: 'invalidado', note: 'teste' })).toThrow(Forbidden)
   })
 })
+
+describe('Estrutura institucional e convites', () => {
+  it('CBLP cadastra federação; federação cadastra só entidades dela, que entram pendentes', () => {
+    const w = world()
+    expect(() => w.as('p_roberto', 'createInstitution', { name: 'Federação Baiana de LP', shortName: 'FBLP', type: 'federacao', uf: 'BA', city: 'Salvador' })).toThrow(Forbidden)
+    const fed = w.as('p_marcos', 'createInstitution', { name: 'Federação Baiana de LP', shortName: 'FBLP', type: 'federacao', uf: 'BA', city: 'Salvador' })
+    expect(w.db.institutions.find((i) => i.id === fed)?.status).toBe('ativo')
+    const clube = w.as('p_roberto', 'createInstitution', { name: 'Clube Barra Pesada', shortName: 'Barra Pesada', type: 'clube', uf: 'RJ', city: 'Rio de Janeiro', parentId: 'i_flperj' })
+    expect(w.db.institutions.find((i) => i.id === clube)?.status).toBe('pendente')
+    expect(() => w.as('p_roberto', 'createInstitution', { name: 'Clube SP', shortName: 'SP', type: 'clube', uf: 'SP', city: 'Campinas', parentId: 'i_fplp' })).toThrow(Forbidden)
+    expect(() => w.as('p_ana', 'createInstitution', { name: 'Meu Clube', shortName: 'MC', type: 'clube', uf: 'RJ', city: 'Niterói', parentId: 'i_flperj' })).toThrow(Forbidden)
+  })
+
+  it('só o gestor inclui pessoas na gestão ou na equipe interna', () => {
+    const w = world()
+    expect(() => w.as('p_rafael', 'invitePerson', { name: 'Nova Pessoa', email: 'nova@cblp.org.br', profile: 2, institutionId: 'i_cblp', sectorId: 's_atend' })).toThrow(Forbidden)
+    const id = w.as('p_marcos', 'invitePerson', { name: 'Nova Pessoa', email: 'nova@cblp.org.br', profile: 2, institutionId: 'i_cblp', sectorId: 's_fin' })
+    expect(w.db.grants.find((g) => g.personId === id)?.sectorId).toBe('s_fin')
+    w.as('p_rafael', 'invitePerson', { name: 'Treinador Convidado', email: 'treinador@x.com', profile: 5, institutionId: 'i_forca' })
+    expect(() => w.as('p_ana', 'invitePerson', { name: 'Outra Pessoa', email: 'o@x.com', profile: 4, institutionId: 'i_forca' })).toThrow(Forbidden)
+  })
+
+  it('aprovar o cadastro de um representante ativa a representação com os poderes da instituição', () => {
+    const w = world()
+    const id = w.as('', 'signup', { name: 'Representante Novo', birth: '1980-01-01', email: 'rep@x.com', phone: '21999990000', city: 'Rio', uf: 'RJ', profile: 9, institutionId: 'i_guanabara' })
+    expect(w.db.representations.find((r) => r.personId === id)?.status).toBe('pendente')
+    w.as('p_rafael', 'setPersonStatus', { id, to: 'ativo' })
+    const r = w.db.representations.find((x) => x.personId === id)!
+    expect(r.status).toBe('ativo')
+    expect(r.powers).toContain('gerir_vinculos')
+  })
+})

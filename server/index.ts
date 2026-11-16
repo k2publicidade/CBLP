@@ -99,13 +99,13 @@ function currentUser(c: Context): string | null {
   return p.id
 }
 
-const stateFor = (userId: string | null, acting?: string) => ({ userId, db: userId ? visibleDb(db, userId, acting) : visibleDb({ ...db, people: [] }, ''), serverTime: new Date().toISOString() })
+const stateFor = (userId: string | null, acting?: string) => ({ userId, db: visibleDb(db, userId ?? '', acting), serverTime: new Date().toISOString() })
 
 app.get('/api/health', async (c) => c.json({ ok: await storage.health(), storage: storage.kind, env: config.appEnv, time: new Date().toISOString() }))
 
 app.get('/api/state', (c) => {
   const userId = currentUser(c)
-  if (!userId) return c.json({ userId: null, db: { ...visibleDb(db, ''), people: [] }, serverTime: new Date().toISOString(), signupEmail: session(c)?.signupEmail ?? null })
+  if (!userId) return c.json({ userId: null, db: visibleDb(db, ''), serverTime: new Date().toISOString(), signupEmail: session(c)?.signupEmail ?? null })
   return c.json(stateFor(userId, c.req.query('acting') || undefined))
 })
 
@@ -226,6 +226,8 @@ if (fs.existsSync(config.staticDir)) {
   app.use('/*', serveStatic({ root: config.staticDir }))
   app.get('*', (c) => c.html(fs.readFileSync(path.join(config.staticDir, 'index.html'), 'utf8')))
 }
+
+if (config.prod && isDevMail()) console.warn('[cblp] ATENÇÃO: SMTP não configurado. Os códigos de acesso aparecem só neste log; configure SMTP_HOST antes de liberar para usuários.')
 
 boot().then(() => {
   serve({ fetch: app.fetch, port: config.port }, (info) => console.log(`[cblp] ${config.appEnv} · ${storage.kind} · http://localhost:${info.port}`))

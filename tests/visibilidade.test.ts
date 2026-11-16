@@ -60,3 +60,14 @@ describe('o servidor entrega a cada pessoa só o que ela pode ver', () => {
     expect(ver('p_marcos').audit.length).toBe(db.audit.length)
   })
 })
+
+describe('visitante sem login', () => {
+  it('recebe só dados públicos de referência', () => {
+    const v = visibleDb(db, '')
+    expect(v.people).toHaveLength(0)
+    expect(v.grants).toHaveLength(0)
+    expect(v.demands).toHaveLength(0)
+    expect(v.institutions.every((i) => !i.email && !i.cnpj)).toBe(true)
+    expect(v.courses.flatMap((c) => c.quiz.questions).every((q) => q.correct === -1)).toBe(true)
+  })
+})

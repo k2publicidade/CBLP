@@ -78,7 +78,9 @@ export function Cadastros() {
   const [uf, setUf] = useState('')
   const [sit, setSit] = useState('')
   const [csv, setCsv] = useState<string | null>(null)
+  const [convite, setConvite] = useState(false)
   if (!isStaff(c) && !has(c, 8, 9)) return <NoAccess title="Cadastros" />
+  const podeConvidar = has(c, 1) || canReviewRegistrations(c)
   const scope = scopeInstitutionIds(c)
   const insts = c.db.institutions.filter((i) => scope === 'all' || scope.includes(i.id))
   const base = c.db.people.filter((p) => inScope(c, p) && canViewPerson(c, p.id))
@@ -100,7 +102,9 @@ export function Cadastros() {
     else { setCsv(text); toast(`${rows.length} registros exportados`) }
   }
   return (
-    <Screen title="Cadastros" back subtitle={scopeLabel(c)} actions={<Button variant="ghost" size="sm" icon={<Download size={16} />} onClick={exportCsv}>CSV</Button>}>
+    <Screen title="Cadastros" back subtitle={scopeLabel(c)} actions={<Button variant="ghost" size="sm" icon={<Download size={16} />} onClick={exportCsv}>CSV</Button>}
+      footer={podeConvidar ? <Button full variant="secondary" icon={<Plus size={18} />} onClick={() => setConvite(true)}>Convidar pessoa</Button> : undefined}>
+      <ConvidarSheet open={convite} onClose={() => setConvite(false)} />
       <Segmented value={tab} onChange={setTab} options={[{ value: 'analisar', label: `Para analisar · ${review.length}` }, { value: 'todos', label: `Todos · ${base.length}` }]} />
       <Search value={q} onChange={setQ} placeholder="Buscar por nome, matrícula ou e-mail" />
       <div className="grid grid-cols-2 gap-2">
@@ -132,6 +136,27 @@ export function Cadastros() {
         <Button variant="secondary" icon={<Copy size={16} />} onClick={() => navigator.clipboard?.writeText(csv ?? '').then(() => toast('Copiado'), () => toast('Selecione o texto e copie manualmente', 'info'))}>Copiar</Button>
       </Sheet>
     </Screen>
+  )
+}
+
+function ConvidarSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const c = useCtx()
+  const s = useApp()
+  const go = useGo()
+  const gestor = has(c, 1)
+  const [f, setF] = useState({ name: '', email: '', profile: (gestor ? 2 : 5) as ProfileId, institutionId: c.db.institutions.find((i) => i.type === 'confederacao')?.id ?? '', sectorId: 's_atend', role: '' })
+  const set = (k: keyof typeof f, v: string | number) => setF((x) => ({ ...x, [k]: v }))
+  const profiles = (Object.keys(PROFILES).map(Number) as ProfileId[]).filter((p) => gestor || (p !== 1 && p !== 2))
+  return (
+    <Sheet open={open} onClose={onClose} title="Convidar pessoa" description="A conta é criada ativa com a função escolhida. A pessoa entra com o código enviado ao e-mail informado."
+      footer={<Button full disabled={f.name.trim().split(' ').length < 2 || !/^\S+@\S+\.\S+$/.test(f.email)} onClick={() => { const id = s.invitePerson({ ...f, sectorId: f.profile === 2 ? f.sectorId : undefined, role: f.role || undefined }); if (id) { s.toast('Convite registrado. A pessoa já pode entrar com o e-mail.'); onClose(); go({ name: 'pessoa', id }) } }}>Convidar</Button>}>
+      <Field label="Nome completo" htmlFor="cv-name"><Input id="cv-name" value={f.name} onChange={(e) => set('name', e.target.value)} /></Field>
+      <Field label="E-mail" htmlFor="cv-email"><Input id="cv-email" type="email" value={f.email} onChange={(e) => set('email', e.target.value)} /></Field>
+      <Field label="Função" htmlFor="cv-prof"><Select id="cv-prof" value={f.profile} onChange={(e) => set('profile', Number(e.target.value))}>{profiles.map((p) => <option key={p} value={p}>{p} · {PROFILES[p].name}</option>)}</Select></Field>
+      <Field label="Instituição" htmlFor="cv-inst"><Select id="cv-inst" value={f.institutionId} onChange={(e) => set('institutionId', e.target.value)}>{c.db.institutions.map((i) => <option key={i.id} value={i.id}>{i.shortName}</option>)}</Select></Field>
+      {f.profile === 2 && <Field label="Setor" htmlFor="cv-sector"><Select id="cv-sector" value={f.sectorId} onChange={(e) => set('sectorId', e.target.value)}>{c.db.sectors.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></Field>}
+      {(f.profile === 8 || f.profile === 9) && <Field label="Cargo na instituição" htmlFor="cv-role" optional><Input id="cv-role" value={f.role} onChange={(e) => set('role', e.target.value)} placeholder="Ex.: Presidente" /></Field>}
+    </Sheet>
   )
 }
 
@@ -261,15 +286,51 @@ export function PessoaView({ id }: { id: string }) {
 
 // ---------------- Instituições ----------------
 
+function NovaInstituicaoSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const c = useCtx()
+  const s = useApp()
+  const go = useGo()
+  const gestor = has(c, 1) || canReviewRegistrations(c)
+  const scope = scopeInstitutionIds(c)
+  const feds = c.db.institutions.filter((i) => i.type === 'federacao' && (scope === 'all' || scope.includes(i.id)))
+  const [f, setF] = useState({ type: (gestor ? 'federacao' : 'clube') as 'federacao' | 'clube' | 'associacao' | 'nucleo', name: '', shortName: '', cnpj: '', uf: 'RJ', city: '', parentId: feds[0]?.id ?? '', email: '', phone: '', affiliationUntil: '' })
+  const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }))
+  const ok = f.name.trim().length >= 3 && f.shortName.trim().length >= 2 && f.city.trim() && (f.type === 'federacao' || f.parentId)
+  return (
+    <Sheet open={open} onClose={onClose} title="Nova instituição" description={gestor ? 'Instituições cadastradas pela CBLP já entram ativas.' : 'A entidade entra pendente e a CBLP confirma a filiação.'}
+      footer={<Button full disabled={!ok} onClick={() => { const id = s.createInstitution({ ...f, cnpj: f.cnpj || undefined, email: f.email || undefined, phone: f.phone || undefined, parentId: f.type === 'federacao' ? undefined : f.parentId, affiliationUntil: f.affiliationUntil || undefined }); if (id) { s.toast('Instituição cadastrada'); onClose(); go({ name: 'instituicao', id }) } }}>Cadastrar</Button>}>
+      <Field label="Tipo" htmlFor="ni-type"><Select id="ni-type" value={f.type} onChange={(e) => set('type', e.target.value)}>{gestor && <option value="federacao">Federação</option>}<option value="clube">Clube</option><option value="associacao">Associação</option><option value="nucleo">Núcleo</option></Select></Field>
+      <Field label="Nome completo" htmlFor="ni-name"><Input id="ni-name" value={f.name} onChange={(e) => set('name', e.target.value)} /></Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Sigla ou nome curto" htmlFor="ni-short"><Input id="ni-short" value={f.shortName} onChange={(e) => set('shortName', e.target.value)} /></Field>
+        <Field label="CNPJ" htmlFor="ni-cnpj" optional><Input id="ni-cnpj" inputMode="numeric" value={f.cnpj} onChange={(e) => set('cnpj', e.target.value)} /></Field>
+      </div>
+      <div className="grid grid-cols-[1fr_96px] gap-3">
+        <Field label="Município" htmlFor="ni-city"><Input id="ni-city" value={f.city} onChange={(e) => set('city', e.target.value)} /></Field>
+        <Field label="UF" htmlFor="ni-uf"><Select id="ni-uf" value={f.uf} onChange={(e) => set('uf', e.target.value)}>{UFS.map((u) => <option key={u}>{u}</option>)}</Select></Field>
+      </div>
+      {f.type !== 'federacao' && <Field label="Federação" htmlFor="ni-fed"><Select id="ni-fed" value={f.parentId} onChange={(e) => set('parentId', e.target.value)}><option value="">Escolha</option>{feds.map((i) => <option key={i.id} value={i.id}>{i.shortName}</option>)}</Select></Field>}
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="E-mail" htmlFor="ni-email" optional><Input id="ni-email" type="email" value={f.email} onChange={(e) => set('email', e.target.value)} /></Field>
+        <Field label="Telefone" htmlFor="ni-phone" optional><Input id="ni-phone" type="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} /></Field>
+      </div>
+      {gestor && <Field label="Filiação válida até" htmlFor="ni-aff" optional><Input id="ni-aff" type="date" value={f.affiliationUntil} onChange={(e) => set('affiliationUntil', e.target.value)} /></Field>}
+    </Sheet>
+  )
+}
+
 export function Instituicoes() {
   const c = useCtx()
   const go = useGo()
   const [type, setType] = useState('todas')
   const [q, setQ] = useState('')
+  const [nova, setNova] = useState(false)
   const scope = scopeInstitutionIds(c)
+  const podeCriar = has(c, 1) || canReviewRegistrations(c) || has(c, 8)
   const list = c.db.institutions.filter((i) => (scope === 'all' || scope.includes(i.id)) && (type === 'todas' || i.type === type) && (!q || normalize(i.name + i.shortName + i.city).includes(normalize(q))))
   return (
-    <Screen title="Instituições" back subtitle={scopeLabel(c)}>
+    <Screen title="Instituições" back subtitle={scopeLabel(c)} footer={podeCriar ? <Button full icon={<Plus size={18} />} onClick={() => setNova(true)}>Nova instituição</Button> : undefined}>
+      <NovaInstituicaoSheet open={nova} onClose={() => setNova(false)} />
       <Search value={q} onChange={setQ} placeholder="Buscar instituição ou município" />
       <Chips value={type} onChange={setType} options={[{ value: 'todas', label: 'Todas' }, ...(['federacao', 'clube', 'associacao', 'nucleo'] as const).map((t) => ({ value: t, label: INSTITUTION_TYPE[t], count: c.db.institutions.filter((i) => i.type === t && (scope === 'all' || scope.includes(i.id))).length }))]} />
       <List>{list.map((i) => {
@@ -287,6 +348,7 @@ export function InstituicaoView({ id }: { id: string }) {
   const [open, setOpen] = useState<string | null>(null)
   const review = useApp((s) => s.reviewDocument)
   const toast = useApp((s) => s.toast)
+  const [instAction, setInstAction] = useState<null | 'ativo' | 'suspenso'>(null)
   const scope = scopeInstitutionIds(c)
   const i = c.db.institutions.find((x) => x.id === id)
   if (!i || (scope !== 'all' && !scope.includes(id))) return <NoAccess title="Instituição" />
@@ -296,7 +358,11 @@ export function InstituicaoView({ id }: { id: string }) {
   const kids = c.db.institutions.filter((x) => x.parentId === id)
   const byKind = Object.entries(KIND_LABEL).map(([k, l]) => [l, vincs.filter((v) => v.kind === k && v.status === 'ativo').length] as const).filter(([, n]) => n > 0)
   return (
-    <Screen title={i.shortName} back eyebrow={INSTITUTION_TYPE[i.type]} subtitle={i.name}>
+    <Screen title={i.shortName} back eyebrow={INSTITUTION_TYPE[i.type]} subtitle={i.name}
+      footer={canReviewRegistrations(c) && i.type !== 'confederacao' ? (i.status === 'ativo'
+        ? <Button full variant="secondary" className="!text-danger" onClick={() => setInstAction('suspenso')}>Suspender instituição</Button>
+        : <Button full onClick={() => setInstAction('ativo')}>{i.status === 'pendente' ? 'Aprovar filiação' : 'Reativar instituição'}</Button>) : undefined}>
+      <ConfirmSheet open={!!instAction} onClose={() => setInstAction(null)} title={instAction === 'ativo' ? 'Aprovar instituição?' : 'Suspender instituição?'} description={instAction === 'ativo' ? 'A instituição passa a aparecer no cadastro e pode receber vínculos.' : 'Novos vínculos ficam bloqueados. O histórico é mantido.'} confirmLabel="Confirmar" tone={instAction === 'ativo' ? 'primary' : 'danger'} reason={instAction === 'ativo' ? undefined : { label: 'Motivo', required: true }} onConfirm={(r) => { if (instAction) { useApp.getState().setInstitutionStatus(i.id, instAction, r || undefined); toast('Situação atualizada') } }} />
       <KV items={[['Situação', <SituacaoPill key="s" s={i.status} />], ['CNPJ', i.cnpj ?? 'Não se aplica'], ['Sede', `${i.address ?? i.city}/${i.uf}`], ['Filiada a', i.parentId ? instName(i.parentId) : '—'], ['Filiação', i.affiliation ? `${SITUACAO[i.affiliation.status].label} até ${date(i.affiliation.validUntil)}` : '—'], ['Contato', i.email ?? '—']]} />
       <Section title="Vínculos ativos">
         <div className="flex flex-wrap gap-2">{byKind.length ? byKind.map(([l, n]) => <span key={l} className="rounded-xl border border-line bg-surface px-3 py-2 text-[13px]"><b className="font-display text-[18px] tnum">{n}</b> {l}</span>) : <span className="text-[13px] text-muted">Nenhum</span>}</div>

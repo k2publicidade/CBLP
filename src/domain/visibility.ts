@@ -4,7 +4,19 @@ import type { Db } from '../data/db'
 import type { Person } from '../data/types'
 import * as P from '../data/permissions'
 
+/** Para quem ainda não entrou: só dados de referência públicos (para cadastro e conferência). */
+export function publicDb(db: Db): Db {
+  return {
+    people: [], grants: [], representations: [], vinculos: [], guardianships: [], documents: [], demands: [], notifications: [], announcements: [],
+    plans: [], sessions: [], executions: [], enrollments: [], certificates: [], audit: [], imports: [],
+    institutions: db.institutions.filter((i) => i.status === 'ativo').map((i) => ({ ...i, email: undefined, phone: undefined, cnpj: undefined })),
+    sectors: db.sectors, demandTypes: db.demandTypes, exercises: db.exercises,
+    courses: db.courses.filter((x) => x.status === 'publicado').map((x) => ({ ...x, quiz: { ...x.quiz, questions: x.quiz.questions.map((q) => ({ ...q, correct: -1 })) } })),
+  }
+}
+
 export function visibleDb(db: Db, userId: string, actingInstitutionId?: string): Db {
+  if (!userId) return publicDb(db)
   const c: P.Ctx = { db, userId, actingInstitutionId }
   const staff = P.isStaff(c)
   const scope = P.scopeInstitutionIds(c)
