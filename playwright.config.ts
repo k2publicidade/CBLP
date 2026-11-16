@@ -1,0 +1,30 @@
+import { defineConfig, devices } from '@playwright/test'
+
+// Testes do app em perfis reais de celular:
+// iPhone → WebKit (mesmo motor do Safari no iOS) · Android → Chromium (mesmo motor do Chrome no Android).
+export default defineConfig({
+  testDir: './e2e',
+  timeout: 45_000,
+  fullyParallel: true,
+  retries: process.env.CI ? 1 : 0,
+  reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
+  use: {
+    baseURL: 'http://127.0.0.1:4173',
+    trace: 'off',
+    screenshot: 'only-on-failure',
+    locale: 'pt-BR',
+    timezoneId: 'America/Sao_Paulo',
+  },
+  projects: [
+    { name: 'iPhone 15', use: { ...devices['iPhone 15'] } },
+    { name: 'iPhone SE', use: { ...devices['iPhone SE'] } },
+    { name: 'Pixel 7', use: { ...devices['Pixel 7'] } },
+    { name: 'Galaxy S9+', use: { ...devices['Galaxy S9+'] } },
+  ],
+  webServer: {
+    command: 'npx vite build && npx vite preview --host 127.0.0.1 --port 4173 --strictPort',
+    url: 'http://127.0.0.1:4173',
+    reuseExistingServer: !process.env.CI,
+    timeout: 120_000,
+  },
+})
