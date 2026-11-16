@@ -1,10 +1,66 @@
 {
   "name": "CBLP — Confederação Brasileira de Levantamento de Pesos",
   "short_name": "CBLP",
-  "start_url": "./",
+  "start_url": "/",
   "display": "standalone",
   "background_color": "#0B1E3A",
   "theme_color": "#0B1E3A",
   "lang": "pt-BR",
-  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "id": "/",
+  "scope": "/",
+  "description": "Cadastro, carteirinha, demandas, treinos e cursos da Confederação Brasileira de Levantamento de Pesos.",
+  "orientation": "portrait",
+  "categories": [
+    "sports",
+    "education",
+    "productivity"
+  ],
+  "shortcuts": [
+    {
+      "name": "Carteirinha",
+      "url": "/?ir=carteirinha",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Nova solicitação",
+      "url": "/?ir=nova-demanda",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
 }

@@ -104,6 +104,12 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    // Atalhos do ícone instalado (manifest): ?ir=carteirinha, ?ir=nova-demanda
+    const ir = new URLSearchParams(location.search).get('ir')
+    if (userId && (ir === 'carteirinha' || ir === 'nova-demanda')) { useNav.getState().reset({ name: 'home' }); useNav.getState().push({ name: ir } as Route); history.replaceState(null, '', location.pathname) }
+  }, [userId])
+
+  useEffect(() => {
     // Atalho de conferência pública: #verificar abre a verificação sem login.
     if (location.hash === '#verificar' && userId) useNav.getState().reset({ name: 'verificar' })
   }, [userId])
