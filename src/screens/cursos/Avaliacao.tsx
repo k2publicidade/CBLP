@@ -18,7 +18,7 @@ export function Avaliacao({ courseId }: { courseId: string }) {
   const [phase, setPhase] = useState<Phase>('intro')
   const [step, setStep] = useState(0)
   const [answers, setAnswers] = useState<(number | null)[]>(() => co?.quiz.questions.map(() => null) ?? [])
-  const [result, setResult] = useState<{ score: number; passed: boolean; certificateId?: string } | null>(null)
+  const [result, setResult] = useState<{ score: number; passed: boolean; certificateId?: string; correct: number[] } | null>(null)
 
   if (!co || !co.quiz.questions.length) return <Screen title="Avaliação" back><Empty icon={<ClipboardCheck />} title="Este curso não tem avaliação" /></Screen>
   if (!en || en.status === 'solicitada' || !lessonsDone(co, en)) {
@@ -61,11 +61,12 @@ export function Avaliacao({ courseId }: { courseId: string }) {
           <div className="eyebrow mb-2">Gabarito</div>
           <ol className="flex flex-col gap-2">
             {qs.map((q, i) => {
-              const ok = answers[i] === q.correct
+              const key = result.correct?.[i] ?? q.correct
+              const ok = answers[i] === key
               return (
                 <li key={q.id} className="flex items-start gap-2 text-[14px]">
                   {ok ? <CircleCheck size={18} className="mt-0.5 shrink-0 text-ok" /> : <CircleX size={18} className="mt-0.5 shrink-0 text-danger" />}
-                  <span className="min-w-0"><span className="font-medium">{q.text}</span>{!ok && <span className="block text-muted">Resposta correta: {q.options[q.correct]}</span>}</span>
+                  <span className="min-w-0"><span className="font-medium">{q.text}</span>{!ok && <span className="block text-muted">Resposta correta: {q.options[key]}</span>}</span>
                 </li>
               )
             })}
@@ -104,11 +105,11 @@ export function Avaliacao({ courseId }: { courseId: string }) {
 
   if (phase === 'review') {
     const missing = answers.filter((a) => a == null).length
-    const submit = () => {
-      const correct = qs.filter((q, i) => answers[i] === q.correct).length
-      const score = Math.round((correct / qs.length) * 100)
-      const r = submitQuiz(en.id, score)
-      setResult({ score, ...r })
+    const submit = async () => {
+      // A nota é calculada pelas regras do app (no servidor, em produção): o aparelho envia só as respostas.
+      const r = await submitQuiz(en.id, answers.map((a) => (a == null ? -1 : a)))
+      if (!r) return
+      setResult(r)
       setPhase('result')
     }
     return (

@@ -1,7 +1,7 @@
 // Regras de negócio do App CBLP, independentes de tela e de armazenamento.
 // O mesmo código roda no aparelho (modo demonstração) e no servidor (produção).
 // Cada ação verifica a permissão de quem age ANTES de alterar o banco: a tela nunca é a única barreira.
-import type { Db } from '../data/store'
+import type { Db } from '../data/db'
 import type {
   Announcement, Certificate, Course, Demand, DemandEvent, DemandFlow, DemandStatus, DocumentRec, Execution, Notification,
   Plan, PlanItem, Priority, ProfileId, Session, Situacao, VideoUpload, Vinculo, ImportReport,
