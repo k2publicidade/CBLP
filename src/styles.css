@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+/* Layout: app de telefone — coluna única de até 480px, barra superior por tela, barra inferior de abas.
+   Identidade: azul-marinho da confederação + dourado das anilhas; tipografia condensada de placar para títulos e números. */
+:root {
+  --bg: #F2F4F8;
+  --surface: #FFFFFF;
+  --surface-2: #E9EDF4;
+  --line: #D8DEE8;
+  --ink: #0E1A2E;
+  --muted: #56647B;
+  --brand: #0B1E3A;
+  --brand-ink: #F4F6FA;
+  --primary: #1A4FA0;
+  --primary-ink: #FFFFFF;
+  --primary-soft: #E3ECFA;
+  --gold: #E8B23A;
+  --gold-ink: #2A1E05;
+  --gold-soft: #FBF1D9;
+  --ok: #157A3E;
+  --ok-soft: #E1F3E8;
+  --warn: #A9560A;
+  --warn-soft: #FCEEDC;
+  --danger: #B42318;
+  --danger-soft: #FCE6E4;
+  --info: #3D4FB8;
+  --info-soft: #E8EAFB;
+  --shadow: 0 1px 2px rgb(14 26 46 / .06), 0 4px 16px rgb(14 26 46 / .06);
+  --font-display: "Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #07111F; --surface: #0E1B2D; --surface-2: #15253B; --line: #23364F; --ink: #E7EDF6; --muted: #93A2B8;
+    --brand: #0A1830; --brand-ink: #F4F6FA; --primary: #86AEF5; --primary-ink: #07111F; --primary-soft: #16294A;
+    --gold: #F0C25A; --gold-ink: #2A1E05; --gold-soft: #2E2511;
+    --ok: #5FD08E; --ok-soft: #10301F; --warn: #F2A55A; --warn-soft: #34230F; --danger: #F7877C; --danger-soft: #3A1714;
+    --info: #A8B4FA; --info-soft: #1D2350; --shadow: 0 1px 2px rgb(0 0 0 / .4), 0 6px 20px rgb(0 0 0 / .3);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #07111F; --surface: #0E1B2D; --surface-2: #15253B; --line: #23364F; --ink: #E7EDF6; --muted: #93A2B8;
+  --brand: #0A1830; --brand-ink: #F4F6FA; --primary: #86AEF5; --primary-ink: #07111F; --primary-soft: #16294A;
+  --gold: #F0C25A; --gold-ink: #2A1E05; --gold-soft: #2E2511;
+  --ok: #5FD08E; --ok-soft: #10301F; --warn: #F2A55A; --warn-soft: #34230F; --danger: #F7877C; --danger-soft: #3A1714;
+  --info: #A8B4FA; --info-soft: #1D2350; --shadow: 0 1px 2px rgb(0 0 0 / .4), 0 6px 20px rgb(0 0 0 / .3);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-primary: var(--primary);
+  --color-primary-ink: var(--primary-ink);
+  --color-primary-soft: var(--primary-soft);
+  --color-gold: var(--gold);
+  --color-gold-ink: var(--gold-ink);
+  --color-gold-soft: var(--gold-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --font-display: var(--font-display);
+  --font-body: var(--font-body);
+  --font-mono: var(--font-mono);
+  --shadow-card: var(--shadow);
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.45;
+  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+}
+h1, h2, h3 { text-wrap: balance; }
+.font-display { letter-spacing: .005em; }
+.tnum { font-variant-numeric: tabular-nums; }
+.eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 6px; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+.scroll-area { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+.pad-x { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+@keyframes sheet-in { from { transform: translateY(24px); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes fade-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes screen-in { from { transform: translateX(14px); opacity: .4 } to { transform: none; opacity: 1 } }
+@keyframes toast-in { from { transform: translateY(12px); opacity: 0 } to { transform: none; opacity: 1 } }
+.anim-sheet { animation: sheet-in .22s cubic-bezier(.2,.8,.2,1); }
+.anim-fade { animation: fade-in .18s ease-out; }
+.anim-screen { animation: screen-in .2s cubic-bezier(.2,.8,.2,1); }
+.anim-toast { animation: toast-in .2s ease-out; }
+@media (prefers-reduced-motion: reduce) { .anim-sheet, .anim-fade, .anim-screen, .anim-toast { animation: none; } }

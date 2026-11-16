@@ -1,0 +1,10 @@
+{
+  "name": "CBLP — Confederação Brasileira de Levantamento de Pesos",
+  "short_name": "CBLP",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0B1E3A",
+  "theme_color": "#0B1E3A",
+  "lang": "pt-BR",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

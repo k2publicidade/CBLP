@@ -1,0 +1,7 @@
+export { Cursos } from './Cursos'
+export { CursoDetalhe } from './CursoDetalhe'
+export { Aula } from './Aula'
+export { Avaliacao } from './Avaliacao'
+export { CertificadoView, QrSvg, verifyUrl } from './Certificado'
+export { GestaoCursos } from './Gestao'
+export { EditarCurso } from './Editar'
