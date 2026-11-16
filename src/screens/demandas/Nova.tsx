@@ -33,7 +33,7 @@ export function NovaDemanda({ flow: flowProp, recipientId }: { flow?: DemandFlow
   const [subject, setSubject] = useState('')
   const [description, setDescription] = useState('')
   const [priority, setPriority] = useState<Priority>('normal')
-  const [file, setFile] = useState<{ name: string; size: number } | null>(null)
+  const [file, setFile] = useState<{ name: string; size: number; fileId?: string } | null>(null)
   const [recipients, setRecipients] = useState<string[]>(recipientId ? [recipientId] : [])
   const [q, setQ] = useState('')
   const [sectorId, setSectorId] = useState('s_reg')
@@ -84,7 +84,7 @@ export function NovaDemanda({ flow: flowProp, recipientId }: { flow?: DemandFlow
       recipients: flow === 'gestao' ? recipients : undefined,
       sectorId: flow === 'interno' ? sectorId : undefined,
       assigneeId: flow === 'interno' ? assigneeId : undefined,
-      attachment: file ? { fileName: file.name, size: file.size } : undefined,
+      attachment: file ? { fileName: file.name, size: file.size, fileId: file.fileId } : undefined,
     })
     const d = useApp.getState().db.demands.find((x) => x.id === id)
     toast(flow === 'gestao' && recipients.length > 1 ? `Pedido enviado a ${recipients.length} pessoas · ${d?.protocol ?? ''}` : `Solicitação enviada · protocolo ${d?.protocol ?? ''}`)

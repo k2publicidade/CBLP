@@ -58,7 +58,8 @@ export function Conta() {
         <Card className="flex flex-col gap-4">
           <div className="flex items-center gap-3"><Moon size={19} className="text-muted" /><span className="flex-1 text-[15px] font-medium">Aparência</span></div>
           <Segmented size="sm" value={s.theme} onChange={s.setTheme} options={[{ value: 'system', label: 'Automática' }, { value: 'light', label: 'Clara' }, { value: 'dark', label: 'Escura' }]} />
-          <Toggle id="pf-offline" checked={!s.online} onChange={(v) => { s.setOnline(!v); s.toast(v ? 'Modo sem conexão ativado' : 'Conectado novamente', 'info') }} label="Simular sem conexão" description={`Última sincronização: ${dateTime(s.lastSyncAt)}`} />
+          {s.mode === 'demo' && <Toggle id="pf-offline" checked={!s.online} onChange={(v) => { s.setOnline(!v); s.toast(v ? 'Modo sem conexão ativado' : 'Conectado novamente', 'info') }} label="Simular sem conexão" description={`Última sincronização: ${dateTime(s.lastSyncAt)}`} />}
+          {s.mode === 'server' && <p className="text-[13px] text-muted">{s.online ? 'Conectado' : 'Sem conexão'} · última sincronização {dateTime(s.lastSyncAt)}{s.outbox.length ? ` · ${s.outbox.length} registro(s) aguardando envio` : ''}</p>}
         </Card>
       </Section>
 
@@ -70,10 +71,10 @@ export function Conta() {
       </Section>
 
       <List>
-        <Row icon={<LogOut size={18} />} title="Trocar de conta" subtitle="Voltar às contas de demonstração" onClick={() => setConfirm('sair')} danger chevron={false} />
-        <Row icon={<RotateCcw size={18} />} title="Restaurar dados de demonstração" onClick={() => setConfirm('reset')} danger chevron={false} />
+        <Row icon={<LogOut size={18} />} title={s.mode === 'demo' ? 'Trocar de conta' : 'Sair'} subtitle={s.mode === 'demo' ? 'Voltar às contas de demonstração' : undefined} onClick={() => setConfirm('sair')} danger chevron={false} />
+        {s.mode === 'demo' && <Row icon={<RotateCcw size={18} />} title="Restaurar dados de demonstração" onClick={() => setConfirm('reset')} danger chevron={false} />}
       </List>
-      <p className="text-center text-[12px] text-muted">App CBLP · versão 1.0 · briefing consolidado v2.0</p>
+      <p className="text-center text-[12px] text-muted">App CBLP · versão 1.0 · {s.mode === 'demo' ? 'demonstração' : 'produção'} · <a className="underline" href="/termos.html" target="_blank" rel="noreferrer">Termos</a> · <a className="underline" href="/privacidade.html" target="_blank" rel="noreferrer">Privacidade</a></p>
 
       <ConfirmSheet open={confirm === 'sair'} onClose={() => setConfirm(null)} title="Sair da conta?" description="Ao sair, os dados sincronizados guardados neste aparelho são removidos conforme a política definida. Registros ainda não enviados ficam guardados até a próxima conexão." confirmLabel="Sair" onConfirm={() => { reset({ name: 'home' }); s.logout() }} />
       <ConfirmSheet open={confirm === 'reset'} onClose={() => setConfirm(null)} title="Restaurar dados de demonstração?" description="Tudo o que foi criado ou alterado neste aparelho volta ao estado inicial." confirmLabel="Restaurar" tone="danger" onConfirm={() => { reset({ name: 'home' }); s.resetDemo(); s.toast('Dados restaurados') }} />

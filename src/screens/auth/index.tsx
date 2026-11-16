@@ -8,6 +8,7 @@ import { Avatar, Banner, Button, Checkbox, ConfirmSheet, Field, Input, Select } 
 import { ProfileTag } from '../../ui/domain'
 import { age, cx } from '../../data/util'
 import { Verificar } from '../cadastro'
+import { api, ApiError } from '../../data/backend'
 
 /** Contas de demonstração: cobrem os 9 perfis, acumulação e representação de menor. */
 const DEMO: { id: string; note: string }[] = [
@@ -26,10 +27,96 @@ const DEMO: { id: string; note: string }[] = [
 ]
 
 export function Login() {
+  const mode = useApp((s) => s.mode)
   const [view, setView] = useState<'entrar' | 'signup' | 'verificar'>('entrar')
-  if (view === 'signup') return <Signup onBack={() => setView('entrar')} />
+  const [verifiedEmail, setVerifiedEmail] = useState('')
+  if (view === 'signup') return <Signup onBack={() => { setVerifiedEmail(''); setView('entrar') }} verifiedEmail={verifiedEmail} />
   if (view === 'verificar') return <Verificar onClose={() => setView('entrar')} />
+  if (mode === 'server') return <EntrarComCodigo onSignup={(email) => { setVerifiedEmail(email); setView('signup') }} onVerify={() => setView('verificar')} />
   return <Entrar onSignup={() => setView('signup')} onVerify={() => setView('verificar')} />
+}
+
+function Hero() {
+  return (
+    <div className="relative overflow-hidden bg-brand text-brand-ink" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
+      <svg className="pointer-events-none absolute -right-16 -top-10 opacity-[.08]" width="300" height="300" viewBox="0 0 100 100" aria-hidden>
+        {[46, 38, 30, 22].map((r) => <circle key={r} cx="50" cy="50" r={r} fill="none" stroke="currentColor" strokeWidth="5" />)}
+      </svg>
+      <div className="pad-x relative pb-8 pt-10">
+        <PlateMark className="h-8 w-20 text-brand-ink" />
+        <div className="mt-5 eyebrow !text-[color:var(--gold)]">Confederação Brasileira de Levantamento de Pesos</div>
+        <h1 className="mt-1.5 font-display text-[38px] font-bold leading-[1.02]">Sua vida esportiva em um só lugar.</h1>
+        <p className="mt-2 max-w-[34ch] text-[14.5px] leading-snug text-brand-ink/75">Cadastro, carteirinha, demandas, treinos e cursos com a mesma conta, do iniciante à gestão nacional.</p>
+      </div>
+    </div>
+  )
+}
+
+/** Entrada em produção: sem senha, com código de 6 dígitos enviado ao e-mail. */
+function EntrarComCodigo({ onSignup, onVerify }: { onSignup: (email: string) => void; onVerify: () => void }) {
+  const loginWithServer = useApp((s) => s.loginWithServer)
+  const toast = useApp((s) => s.toast)
+  const [email, setEmail] = useState('')
+  const [code, setCode] = useState('')
+  const [sent, setSent] = useState(false)
+  const [devCode, setDevCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+
+  const pedir = async (e?: React.FormEvent) => {
+    e?.preventDefault()
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setErr('Informe um e-mail válido.')
+    setBusy(true); setErr('')
+    try { const r = await api.requestCode(email.trim()); setSent(true); setDevCode(r.devCode ?? ''); toast('Enviamos um código para o seu e-mail', 'info') }
+    catch (x) { setErr(x instanceof ApiError ? x.message : 'Não foi possível enviar o código.') }
+    finally { setBusy(false) }
+  }
+  const confirmar = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (code.length !== 6) return setErr('Digite os 6 números do código.')
+    setBusy(true); setErr('')
+    try {
+      const r = await api.verify(email.trim(), code)
+      if (r.userId) loginWithServer(r.userId, r.db)
+      else onSignup(email.trim().toLowerCase())
+    } catch (x) { setErr(x instanceof ApiError ? x.message : 'Não foi possível confirmar o código.') }
+    finally { setBusy(false) }
+  }
+
+  return (
+    <div className="scroll-area h-full">
+      <Hero />
+      <div className="pad-x flex flex-col gap-5 py-6">
+        {!sent ? (
+          <form onSubmit={pedir} className="flex flex-col gap-3" noValidate>
+            <Field label="E-mail cadastrado" htmlFor="lg-email" error={err || undefined} hint="Enviamos um código de acesso. Não é preciso senha.">
+              <Input id="lg-email" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => { setEmail(e.target.value); setErr('') }} placeholder="voce@email.com" />
+            </Field>
+            <Button type="submit" size="lg" full disabled={busy}>{busy ? 'Enviando…' : 'Receber código'}</Button>
+          </form>
+        ) : (
+          <form onSubmit={confirmar} className="flex flex-col gap-3" noValidate>
+            <p className="text-[14px] text-muted">Digite o código enviado para <b className="text-ink">{email}</b>. Ele vale por 10 minutos.</p>
+            {devCode && <div className="flex items-center gap-3 rounded-2xl bg-warn-soft p-3 text-[13.5px] text-warn"><Mail size={18} />Ambiente de testes: o código é <b className="font-mono">{devCode}</b></div>}
+            <Field label="Código de acesso" htmlFor="lg-code" error={err || undefined}>
+              <Input id="lg-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => { setCode(e.target.value.replace(/\D/g, '')); setErr('') }} className="text-center font-mono text-[24px] tracking-[.4em]" placeholder="••••••" autoFocus />
+            </Field>
+            <Button type="submit" size="lg" full disabled={busy}>{busy ? 'Confirmando…' : 'Entrar'}</Button>
+            <div className="flex justify-between text-[14px]">
+              <button type="button" className="font-semibold text-primary" onClick={() => { setSent(false); setCode('') }}>Trocar e-mail</button>
+              <button type="button" className="font-semibold text-primary" disabled={busy} onClick={() => pedir()}>Reenviar código</button>
+            </div>
+          </form>
+        )}
+        <div className="flex items-center justify-between text-[14px]">
+          <button type="button" onClick={() => onSignup('')} className="font-semibold text-primary">Criar conta</button>
+          <button type="button" onClick={onVerify} className="flex items-center gap-1.5 font-semibold text-primary"><QrCode size={16} />Conferir carteirinha</button>
+        </div>
+        <p className="flex items-start gap-2 text-[12px] leading-snug text-muted"><ShieldCheck size={16} className="shrink-0" />Cada acesso fica registrado. Contas de gestão têm sessão mais curta e pedem um novo código periodicamente.</p>
+        <p className="text-center text-[12px] text-muted"><a className="underline" href="/termos.html" target="_blank" rel="noreferrer">Termos de uso</a> · <a className="underline" href="/privacidade.html" target="_blank" rel="noreferrer">Política de privacidade</a></p>
+      </div>
+    </div>
+  )
 }
 
 function PlateMark({ className }: { className?: string }) {
@@ -132,12 +219,18 @@ function Entrar({ onSignup, onVerify }: { onSignup: () => void; onVerify: () => 
 
 const STEPS = ['Conta', 'Confirmação', 'Dados pessoais', 'Perfil e vínculo', 'Termos']
 
-function Signup({ onBack }: { onBack: () => void }) {
+function Signup({ onBack, verifiedEmail = '' }: { onBack: () => void; verifiedEmail?: string }) {
   const db = useApp((s) => s.db)
   const signup = useApp((s) => s.signup)
   const toast = useApp((s) => s.toast)
-  const [step, setStep] = useState(0)
-  const [f, setF] = useState({ email: '', phone: '', pass: '', code: '', name: '', birth: '', cpf: '', city: '', uf: 'RJ', profile: 4 as ProfileId, institutionId: 'i_forca', coachId: '', category: '', gName: '', gEmail: '', gRel: 'Mãe', terms: false, lgpd: false, comms: true })
+  const mode = useApp((s) => s.mode)
+  const server = mode === 'server'
+  const loginWithServer = useApp((s) => s.loginWithServer)
+  const [step, setStep] = useState(verifiedEmail ? 2 : 0)
+  const [busy, setBusy] = useState(false)
+  const [devCode, setDevCode] = useState('')
+  const [serverErr, setServerErr] = useState('')
+  const [f, setF] = useState({ email: verifiedEmail, phone: '', pass: '', code: '', name: '', birth: '', cpf: '', city: '', uf: 'RJ', profile: 4 as ProfileId, institutionId: 'i_forca', coachId: '', category: '', gName: '', gEmail: '', gRel: 'Mãe', terms: false, lgpd: false, comms: true })
   const [touched, setTouched] = useState(false)
   const set = (k: keyof typeof f, v: string | boolean | number) => setF((x) => ({ ...x, [k]: v }))
   const minor = f.birth ? age(f.birth) < 18 : false
@@ -146,17 +239,36 @@ function Signup({ onBack }: { onBack: () => void }) {
   const institutions = db.institutions.filter((i) => i.type !== 'confederacao' && (f.profile === 8 ? i.type === 'federacao' : f.profile === 9 ? i.type !== 'federacao' : true))
 
   const errors: Record<number, string | null> = {
-    0: !/^\S+@\S+\.\S+$/.test(f.email) ? 'Informe um e-mail válido.' : f.phone.replace(/\D/g, '').length < 10 ? 'Informe o celular com DDD.' : f.pass.length < 8 ? 'A senha precisa de pelo menos 8 caracteres.' : db.people.some((p) => p.email.toLowerCase() === f.email.toLowerCase()) ? 'Já existe uma conta com este e-mail. Entre com ela ou recupere o acesso.' : null,
-    1: f.code !== '482913' ? 'Código incorreto. Nesta demonstração, use 482913.' : null,
+    0: !/^\S+@\S+\.\S+$/.test(f.email) ? 'Informe um e-mail válido.' : f.phone.replace(/\D/g, '').length < 10 ? 'Informe o celular com DDD.' : !server && f.pass.length < 8 ? 'A senha precisa de pelo menos 8 caracteres.' : !server && db.people.some((p) => p.email.toLowerCase() === f.email.toLowerCase()) ? 'Já existe uma conta com este e-mail. Entre com ela ou recupere o acesso.' : null,
+    1: server ? (f.code.length !== 6 ? 'Digite os 6 números do código.' : null) : f.code !== '482913' ? 'Código incorreto. Nesta demonstração, use 482913.' : null,
     2: f.name.trim().split(' ').length < 2 ? 'Informe nome e sobrenome.' : !f.birth ? 'Informe a data de nascimento.' : !f.city ? 'Informe o município.' : minor && (!f.gName || !/^\S+@\S+\.\S+$/.test(f.gEmail)) ? 'Para menores de 18 anos, informe nome e e-mail do responsável.' : null,
     3: !f.institutionId ? 'Escolha a instituição.' : null,
     4: !f.terms || !f.lgpd ? 'Aceite os termos de uso e o tratamento de dados para continuar.' : null,
   }
   const err = errors[step]
+  const args = () => ({ name: f.name.trim(), birth: f.birth, email: f.email.trim().toLowerCase(), phone: f.phone, city: f.city, uf: f.uf, cpf: f.cpf || undefined, profile: f.profile, institutionId: f.institutionId, coachId: f.coachId || undefined, category: f.category || undefined, guardian: minor ? { name: f.gName, email: f.gEmail, relation: f.gRel } : undefined })
+  const nextServer = async () => {
+    setBusy(true); setServerErr('')
+    try {
+      if (step === 0) { const r = await api.requestCode(f.email.trim()); setDevCode(r.devCode ?? ''); setStep(1) }
+      else if (step === 1) {
+        const r = await api.verify(f.email.trim(), f.code)
+        if (r.userId) { loginWithServer(r.userId, r.db); toast('Você já tinha conta: entramos nela.', 'info'); return }
+        setStep(2)
+      } else if (step < STEPS.length - 1) setStep(step + 1)
+      else {
+        const r = await api.action<string>('signup', args(), { online: true })
+        loginWithServer(r.result, r.db)
+        toast('Conta criada. Seu cadastro foi enviado para análise.')
+      }
+    } catch (x) { setServerErr(x instanceof ApiError ? x.message : 'Não foi possível continuar. Tente de novo.') }
+    finally { setBusy(false) }
+  }
   const next = () => {
     setTouched(true)
     if (err) return
     setTouched(false)
+    if (server) { nextServer(); return }
     if (step < STEPS.length - 1) return setStep(step + 1)
     signup({ name: f.name.trim(), birth: f.birth, email: f.email.trim(), phone: f.phone, city: f.city, uf: f.uf, cpf: f.cpf || undefined, profile: f.profile, institutionId: f.institutionId, coachId: f.coachId || undefined, category: f.category || undefined, guardian: minor ? { name: f.gName, email: f.gEmail, relation: f.gRel } : undefined })
     toast('Conta criada. Seu cadastro foi enviado para análise.')
@@ -178,12 +290,14 @@ function Signup({ onBack }: { onBack: () => void }) {
         {step === 0 && (<>
           <Field label="E-mail" htmlFor="su-email"><Input id="su-email" type="email" autoComplete="email" value={f.email} onChange={(e) => set('email', e.target.value)} placeholder="voce@email.com" /></Field>
           <Field label="Celular" htmlFor="su-phone" hint="Usado para avisos e verificação de identidade."><Input id="su-phone" type="tel" inputMode="tel" autoComplete="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} placeholder="(21) 99999-0000" /></Field>
-          <Field label="Senha" htmlFor="su-pass" hint="Mínimo de 8 caracteres."><Input id="su-pass" type="password" autoComplete="new-password" value={f.pass} onChange={(e) => set('pass', e.target.value)} /></Field>
+          {!server && <Field label="Senha" htmlFor="su-pass" hint="Mínimo de 8 caracteres."><Input id="su-pass" type="password" autoComplete="new-password" value={f.pass} onChange={(e) => set('pass', e.target.value)} /></Field>}
+          {server && <p className="text-[13px] text-muted">Sem senha: para entrar, você recebe um código no e-mail.</p>}
         </>)}
         {step === 1 && (<>
-          <div className="flex items-center gap-3 rounded-2xl bg-primary-soft p-4 text-primary"><Mail size={22} /><span className="text-[14px] font-medium text-ink">Código de demonstração: <b className="font-mono">482913</b></span></div>
+          {!server ? <div className="flex items-center gap-3 rounded-2xl bg-primary-soft p-4 text-primary"><Mail size={22} /><span className="text-[14px] font-medium text-ink">Código de demonstração: <b className="font-mono">482913</b></span></div>
+            : devCode ? <div className="flex items-center gap-3 rounded-2xl bg-warn-soft p-4 text-warn"><Mail size={22} /><span className="text-[14px] font-medium">Ambiente de testes: o código é <b className="font-mono">{devCode}</b></span></div> : null}
           <Field label="Código de verificação" htmlFor="su-code"><Input id="su-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={f.code} onChange={(e) => set('code', e.target.value.replace(/\D/g, ''))} className="text-center font-mono text-[24px] tracking-[.4em]" placeholder="••••••" /></Field>
-          <button className="self-start text-[14px] font-semibold text-primary" onClick={() => toast('Novo código enviado', 'info')}>Reenviar código</button>
+          <button className="self-start text-[14px] font-semibold text-primary" disabled={busy} onClick={() => (server ? api.requestCode(f.email.trim()).then((r) => { setDevCode(r.devCode ?? ''); toast('Novo código enviado', 'info') }, (x) => setServerErr(x.message)) : toast('Novo código enviado', 'info'))}>Reenviar código</button>
         </>)}
         {step === 2 && (<>
           <Field label="Nome completo" htmlFor="su-name"><Input id="su-name" autoComplete="name" value={f.name} onChange={(e) => set('name', e.target.value)} /></Field>
@@ -240,11 +354,13 @@ function Signup({ onBack }: { onBack: () => void }) {
           <Checkbox id="su-comms" checked={f.comms} onChange={(v) => set('comms', v)} label="Quero receber comunicados por e-mail" description="Você pode mudar isso a qualquer momento." />
           <Banner tone="info" title="Depois de enviar">Seu acesso fica limitado ao próprio cadastro até a análise. Você poderá enviar documentos e acompanhar tudo pelo app.</Banner>
         </>)}
+        {serverErr && <p role="alert" className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-[13.5px] font-medium text-danger">{serverErr}</p>}
+        {serverErr && <p role="alert" className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-[13.5px] font-medium text-danger">{serverErr}</p>}
         {touched && err && <p role="alert" className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-[13.5px] font-medium text-danger">{err}</p>}
       </div>
 
       <div className="pad-x shrink-0 border-t border-line bg-surface pt-3" style={{ paddingBottom: 'calc(12px + env(safe-area-inset-bottom, 0px))' }}>
-        <Button size="lg" full onClick={next}>{step === STEPS.length - 1 ? 'Enviar cadastro' : 'Continuar'}</Button>
+        <Button size="lg" full disabled={busy} onClick={next}>{busy ? 'Aguarde…' : step === STEPS.length - 1 ? 'Enviar cadastro' : 'Continuar'}</Button>
       </div>
     </div>
   )

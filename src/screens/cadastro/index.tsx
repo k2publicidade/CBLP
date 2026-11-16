@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Pencil, Link2, FileText, Lock, ArrowRightLeft, Plus, History, ShieldCheck, Building2, Users, Upload, Inbox, Dumbbell, GraduationCap, Baby, Stethoscope, ChevronRight, CalendarClock } from 'lucide-react'
 import { useApp } from '../../data/store'
+import { API_URL } from '../../data/backend'
 import { useCtx, useGo, useNav } from '../../nav'
 import { activeGrants, allGrants, canViewDocument, myDemands, representedInstitutions, wardsOf, has, scopeInstitutionIds } from '../../data/permissions'
 import { INSTITUTION_TYPE, PROFILES, SITUACAO, DEMAND_STATUS } from '../../data/labels'
@@ -191,19 +192,19 @@ export function DocRow({ d, onOpen }: { d: DocumentRec; onOpen: () => void }) {
 export function DocSheet({ doc, onClose }: { doc: DocumentRec | null; onClose: () => void }) {
   const upsert = useApp((s) => s.upsertDocument)
   const toast = useApp((s) => s.toast)
-  const [file, setFile] = useState<{ name: string; size: number } | null>(null)
+  const [file, setFile] = useState<{ name: string; size: number; fileId?: string } | null>(null)
   const [valid, setValid] = useState(relDate(365))
   if (!doc) return null
   return (
     <Sheet open={!!doc} onClose={() => { setFile(null); onClose() }} title={doc.type} description={doc.restricted ? 'Documento de saúde: visível só para você, seu responsável e a equipe de Registro.' : undefined}
-      footer={<Button full disabled={!file} icon={<Upload size={17} />} onClick={() => { upsert({ docId: doc.id, ownerKind: doc.ownerKind, ownerId: doc.ownerId, type: doc.type, fileName: file!.name, size: file!.size, validUntil: doc.validUntil !== undefined || doc.type.startsWith('Atestado') ? valid : undefined }); toast('Documento enviado para análise'); setFile(null); onClose() }}>{doc.versions.length ? 'Enviar nova versão' : 'Enviar documento'}</Button>}>
+      footer={<Button full disabled={!file} icon={<Upload size={17} />} onClick={() => { upsert({ docId: doc.id, ownerKind: doc.ownerKind, ownerId: doc.ownerId, type: doc.type, fileName: file!.name, size: file!.size, fileId: file!.fileId, validUntil: doc.validUntil !== undefined || doc.type.startsWith('Atestado') ? valid : undefined }); toast('Documento enviado para análise'); setFile(null); onClose() }}>{doc.versions.length ? 'Enviar nova versão' : 'Enviar documento'}</Button>}>
       <div className="flex flex-wrap items-center gap-2"><DocPill s={doc.status} />{doc.validUntil && <span className="text-[13px] text-muted">Validade: {date(doc.validUntil)}</span>}</div>
       {doc.reviewNote && <Banner tone={doc.status === 'rejeitado' ? 'danger' : 'info'} title="Observação da análise">{doc.reviewNote}</Banner>}
       <FilePick id={`doc-${doc.id}`} onFile={setFile} accept=".pdf,image/*" sample={`${doc.type.toLowerCase().replace(/\s+/g, '-').normalize('NFD').replace(/[̀-ͯ]/g, '')}.pdf`} />
       {(doc.validUntil !== undefined || doc.type.startsWith('Atestado')) && <Field label="Válido até" htmlFor="doc-valid"><Input id="doc-valid" type="date" value={valid} onChange={(e) => setValid(e.target.value)} /></Field>}
       {doc.versions.length > 0 && (
         <Section title="Versões" hint="Versões anteriores ficam guardadas.">
-          <List>{[...doc.versions].reverse().map((v) => <Row key={v.v} title={`Versão ${v.v} · ${v.fileName}`} subtitle={`${bytes(v.size)} · ${dateTime(v.at)} · por ${personName(v.by)}${v.note ? ' · ' + v.note : ''}`} />)}</List>
+          <List>{[...doc.versions].reverse().map((v) => <Row key={v.v} title={`Versão ${v.v} · ${v.fileName}`} subtitle={`${bytes(v.size)} · ${dateTime(v.at)} · por ${personName(v.by)}${v.note ? ' · ' + v.note : ''}`} trailing={v.fileId ? <a className="text-[13px] font-semibold text-primary" href={`${API_URL}/api/files/${v.fileId}`} target="_blank" rel="noreferrer">Abrir</a> : undefined} />)}</List>
         </Section>
       )}
     </Sheet>

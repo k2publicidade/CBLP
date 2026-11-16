@@ -22,7 +22,8 @@
     "server:start": "node server-dist/index.mjs",
     "build:server": "esbuild server/index.ts --bundle --platform=node --format=esm --target=node20 --outfile=server-dist/index.mjs --packages=external",
     "build:app": "tsc --noEmit && vite build --mode server",
-    "test:api": "vitest run --config vitest.api.config.ts"
+    "test:api": "vitest run --config vitest.api.config.ts",
+    "test:e2e:servidor": "playwright test --config playwright.server.config.ts"
   },
   "dependencies": {
     "@hono/node-server": "^1.13.7",

@@ -88,6 +88,21 @@ export default function App() {
     return () => clearInterval(t)
   }, [tick])
 
+  const mode = useApp((s) => s.mode)
+  const booting = useApp((s) => s.booting)
+  useEffect(() => {
+    // Modo servidor: confirma a sessão e busca os dados atualizados; acompanha a conexão do aparelho.
+    const st = useApp.getState()
+    if (st.mode !== 'server') return
+    st.refresh()
+    const on = () => useApp.getState().setOnline(true)
+    const off = () => useApp.getState().setOnline(false)
+    const vis = () => { if (document.visibilityState === 'visible' && navigator.onLine) useApp.getState().refresh() }
+    window.addEventListener('online', on); window.addEventListener('offline', off); document.addEventListener('visibilitychange', vis)
+    if (!navigator.onLine) off()
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); document.removeEventListener('visibilitychange', vis) }
+  }, [])
+
   useEffect(() => {
     // Atalho de conferência pública: #verificar abre a verificação sem login.
     if (location.hash === '#verificar' && userId) useNav.getState().reset({ name: 'verificar' })
@@ -96,7 +111,11 @@ export default function App() {
   return (
     <div className="flex h-full w-full justify-center bg-bg sm:bg-surface-2 sm:py-6">
       <div className="relative flex h-full w-full max-w-[480px] flex-col overflow-hidden bg-bg sm:rounded-[28px] sm:border sm:border-line sm:shadow-card">
-        {!userId || !exists ? (
+        {mode === 'server' && booting ? (
+          <div className="grid h-full place-items-center bg-brand text-brand-ink" role="status" aria-label="Carregando">
+            <svg viewBox="0 0 120 48" className="h-10 w-24 animate-pulse" aria-hidden><rect x="6" y="21" width="108" height="6" rx="2" fill="var(--gold)" /><rect x="18" y="6" width="10" height="36" rx="3" fill="currentColor" /><rect x="92" y="6" width="10" height="36" rx="3" fill="currentColor" /></svg>
+          </div>
+        ) : !userId || !exists ? (
           <Login />
         ) : (
           <>

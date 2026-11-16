@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, X, Upload, FileText, Check, Info, AlertTrian
 import { cx, initials, bytes } from '../data/util'
 import { useNav } from '../nav'
 import { useApp } from '../data/store'
+import { api } from '../data/backend'
 import type { Tone } from '../data/labels'
 
 // ---------- Estrutura de tela ----------
@@ -248,27 +249,38 @@ export function Checkbox({ checked, onChange, label, id, description }: { checke
   )
 }
 
-/** Seleção de arquivo real; em demonstração também permite usar um arquivo de exemplo. */
-export function FilePick({ onFile, accept, label = 'Escolher arquivo', sample = 'documento-exemplo.pdf', id }: { onFile: (f: { name: string; size: number }) => void; accept?: string; label?: string; sample?: string; id: string }) {
-  const [file, setFile] = useState<{ name: string; size: number } | null>(null)
-  const pick = (f: { name: string; size: number }) => { setFile(f); onFile(f) }
+/** Seleção de arquivo. No modo servidor o arquivo é enviado na hora e volta com `fileId`; na demonstração também há um arquivo de exemplo. */
+export type PickedFile = { name: string; size: number; fileId?: string }
+export function FilePick({ onFile, accept, label = 'Escolher arquivo', sample = 'documento-exemplo.pdf', id }: { onFile: (f: PickedFile) => void; accept?: string; label?: string; sample?: string; id: string }) {
+  const [file, setFile] = useState<PickedFile | null>(null)
+  const [busy, setBusy] = useState(false)
+  const server = useApp((s) => s.mode === 'server')
+  const toast = useApp((s) => s.toast)
+  const pick = (f: PickedFile) => { setFile(f); onFile(f) }
+  const choose = async (f: File) => {
+    if (!server) return pick({ name: f.name, size: f.size })
+    setBusy(true)
+    try { const r = await api.upload(f); pick({ name: r.fileName, size: r.size, fileId: r.fileId }) }
+    catch (e) { toast(e instanceof Error ? e.message : 'Falha no envio do arquivo.', 'danger') }
+    finally { setBusy(false) }
+  }
   return (
     <div className="rounded-2xl border-2 border-dashed border-line bg-surface p-4">
       {file ? (
         <div className="flex items-center gap-3">
           <span className="grid size-10 place-items-center rounded-xl bg-primary-soft text-primary"><FileText size={20} /></span>
-          <div className="min-w-0 flex-1"><div className="truncate text-[14.5px] font-medium">{file.name}</div><div className="text-[12.5px] text-muted">{bytes(file.size)} · pronto para enviar</div></div>
+          <div className="min-w-0 flex-1"><div className="truncate text-[14.5px] font-medium">{file.name}</div><div className="text-[12.5px] text-muted">{bytes(file.size)} · {file.fileId ? 'enviado' : 'pronto para enviar'}</div></div>
           <button className="text-[13px] font-semibold text-primary" onClick={() => setFile(null)}>Trocar</button>
         </div>
       ) : (
         <div className="flex flex-col items-center gap-2 py-2 text-center">
           <Upload size={22} className="text-muted" />
           <div className="flex flex-wrap justify-center gap-2">
-            <label htmlFor={id} className="inline-flex h-10 cursor-pointer items-center rounded-xl bg-primary px-4 text-[14px] font-semibold text-primary-ink">{label}</label>
-            <input id={id} type="file" accept={accept} className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) pick({ name: f.name, size: f.size }) }} />
-            <button type="button" className="h-10 rounded-xl border border-line px-3 text-[13.5px] font-semibold" onClick={() => pick({ name: sample, size: 240000 + Math.round(Math.random() * 400000) })}>Usar exemplo</button>
+            <label htmlFor={id} className={cx('inline-flex h-10 cursor-pointer items-center rounded-xl bg-primary px-4 text-[14px] font-semibold text-primary-ink', busy && 'pointer-events-none opacity-60')}>{busy ? 'Enviando…' : label}</label>
+            <input id={id} type="file" accept={accept} className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) choose(f); e.target.value = '' }} />
+            {!server && <button type="button" className="h-10 rounded-xl border border-line px-3 text-[13.5px] font-semibold" onClick={() => pick({ name: sample, size: 240000 + Math.round(Math.random() * 400000) })}>Usar exemplo</button>}
           </div>
-          <p className="text-[12px] text-muted">PDF, JPG ou PNG até 10 MB</p>
+          <p className="text-[12px] text-muted">{accept?.includes('video') ? 'Vídeo MP4 de até 60 s e 100 MB' : 'PDF, JPG ou PNG até 10 MB'}</p>
         </div>
       )}
     </div>

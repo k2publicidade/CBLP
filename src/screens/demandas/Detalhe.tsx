@@ -4,6 +4,7 @@ import {
   CheckCircle2, XCircle, RotateCcw, Gavel, Eye, MessageSquare, Flag, ShieldAlert, Users, X,
 } from 'lucide-react'
 import { useApp } from '../../data/store'
+import { API_URL } from '../../data/backend'
 import { useCtx, useGo } from '../../nav'
 import { canSeeInternalNotes, canViewDemand, has, isStaff } from '../../data/permissions'
 import { DEMAND_FLOW, DEMAND_STATUS } from '../../data/labels'
@@ -61,6 +62,7 @@ function Bubble({ e, mine }: { e: DemandEvent; mine: boolean }) {
             <div className={cx('mt-1 flex items-center gap-2 rounded-xl px-2.5 py-2', mine && !internal ? 'bg-white/15' : 'bg-surface-2')}>
               <FileText size={18} className="shrink-0" />
               <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-medium">{e.attachment.fileName}</span><span className={cx('block text-[11.5px]', mine && !internal ? 'opacity-80' : 'text-muted')}>{bytes(e.attachment.size)}</span></span>
+              {e.attachment.docId?.startsWith('f_') && <a className="shrink-0 text-[12.5px] font-semibold underline" href={`${API_URL}/api/files/${e.attachment.docId}`} target="_blank" rel="noreferrer">Abrir</a>}
             </div>
           )}
         </div>
@@ -92,8 +94,8 @@ export function DemandaDetalhe({ id }: { id: string }) {
   const [action, setAction] = useState<Action>(null)
   const [text, setText] = useState('')
   const [mode, setMode] = useState<'publica' | 'interna'>('publica')
-  const [file, setFile] = useState<{ name: string; size: number } | null>(null)
-  const [pendingFile, setPendingFile] = useState<{ name: string; size: number } | null>(null)
+  const [file, setFile] = useState<{ name: string; size: number; fileId?: string } | null>(null)
+  const [pendingFile, setPendingFile] = useState<{ name: string; size: number; fileId?: string } | null>(null)
 
   // Triagem
   const [sectorId, setSectorId] = useState(d?.sectorId ?? c.db.demandTypes.find((t) => t.id === d?.type)?.sectorId ?? 's_atend')
@@ -139,7 +141,7 @@ export function DemandaDetalhe({ id }: { id: string }) {
     const body = text.trim()
     if (!body && !file) return
     const vis = staff ? mode : 'publica'
-    if (file) s.addDemandEvent(d.id, { kind: 'anexo', text: body || undefined, visibility: vis, attachment: { fileName: file.name, size: file.size } })
+    if (file) s.addDemandEvent(d.id, { kind: 'anexo', text: body || undefined, visibility: vis, attachment: { fileName: file.name, size: file.size, docId: file.fileId } })
     else s.addDemandEvent(d.id, { kind: vis === 'interna' ? 'nota' : 'mensagem', text: body, visibility: vis })
     if (waitingOnMe) {
       s.changeDemandStatus(d.id, 'atendimento', isRecipient ? 'Resposta enviada pelo destinatário.' : 'Complemento enviado pelo solicitante.')

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import QRCode from 'qrcode'
 import { ShieldCheck, WifiOff, Sun, ChevronLeft, ScanLine, CircleAlert, CheckCircle2, XCircle } from 'lucide-react'
 import { useApp } from '../../data/store'
+import { api } from '../../data/backend'
+const verifyRemoteShape = () => ({ ok: false }) as { ok: boolean; kind?: string; rows?: [string, string][]; note?: string; outdated?: boolean }
 import { useCtx, useGo } from '../../nav'
 import { activeGrants } from '../../data/permissions'
 import { PROFILES, SITUACAO } from '../../data/labels'
@@ -120,7 +122,15 @@ export function Verificar({ code: initial, onClose }: { code?: string; onClose?:
   const online = useApp((s) => s.online)
   const [code, setCode] = useState(initial ?? '')
   const [checked, setChecked] = useState(initial ?? '')
-  const result = useMemo(() => {
+  const server = useApp((s) => s.mode === 'server')
+  const [remote, setRemote] = useState<ReturnType<typeof verifyRemoteShape> | null>(null)
+  useEffect(() => {
+    if (!server || !checked.trim()) { setRemote(null); return }
+    let alive = true
+    api.verifyPublic(checked.trim()).then((r) => { if (alive) setRemote(r as never) }, () => { if (alive) setRemote({ ok: false } as never) })
+    return () => { alive = false }
+  }, [checked, server])
+  const local = useMemo(() => {
     const q = checked.trim().toUpperCase()
     if (!q) return null
     if (q.startsWith('CBLP-CERT-')) {
@@ -140,6 +150,7 @@ export function Verificar({ code: initial, onClose }: { code?: string; onClose?:
     const inst = db.institutions.find((i) => i.id === g.institutionId)
     return { ok: valid, outdated: current !== q, kind: 'Carteirinha', rows: [['Titular', abbrev(person.name)], ['Função', PROFILES[g.profile].name], ['Instituição', inst?.shortName ?? '—'], ['Situação', SITUACAO[person.status === 'ativo' ? g.status : person.status].label], ['Vigência', validity(db, person, g) ? `até ${date(validity(db, person, g))}` : 'Indeterminada']] as [string, string][] }
   }, [checked, db])
+  const result = server ? remote : local
 
   const body = (
     <>
