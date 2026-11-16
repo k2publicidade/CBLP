@@ -9,7 +9,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
   use: {
-    baseURL: 'http://127.0.0.1:4173',
+    baseURL: 'http://127.0.0.1:4174',
     trace: 'off',
     screenshot: 'only-on-failure',
     locale: 'pt-BR',
@@ -22,9 +22,10 @@ export default defineConfig({
     { name: 'Galaxy S9+', use: { ...devices['Galaxy S9+'] } },
   ],
   webServer: {
-    command: 'npx vite build && npx vite preview --host 127.0.0.1 --port 4173 --strictPort',
-    url: 'http://127.0.0.1:4173',
-    reuseExistingServer: !process.env.CI,
+    // Modo demonstração, numa pasta e porta próprias (não mistura com o build de produção)
+    command: 'npx vite build --outDir dist-demo && npx vite preview --outDir dist-demo --host 127.0.0.1 --port 4174 --strictPort',
+    url: 'http://127.0.0.1:4174',
+    reuseExistingServer: false,
     timeout: 120_000,
   },
 })

@@ -13,3 +13,4 @@ test-results
 playwright-report
 coverage
 app-cblp.html
+dist-demo
