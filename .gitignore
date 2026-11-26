@@ -6,8 +6,8 @@ server-dist
 .env.*
 !.env.example
 !.env.server
-data/
-uploads/
+/data/
+/uploads/
 *.log
 test-results
 playwright-report
