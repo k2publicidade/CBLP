@@ -23,7 +23,8 @@
     "build:server": "esbuild server/index.ts --bundle --platform=node --format=esm --target=node20 --outfile=server-dist/index.mjs --packages=external",
     "build:app": "tsc --noEmit && vite build --mode server",
     "test:api": "vitest run --config vitest.api.config.ts",
-    "test:e2e:servidor": "playwright test --config playwright.server.config.ts"
+    "test:e2e:servidor": "playwright test --config playwright.server.config.ts",
+    "db:migration": "node --import tsx scripts/gerar-migracao.mjs"
   },
   "dependencies": {
     "@hono/node-server": "^1.13.7",
@@ -54,5 +55,8 @@
     "vite": "5.4.11",
     "vite-plugin-singlefile": "2.0.3",
     "vitest": "^2.1.8"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

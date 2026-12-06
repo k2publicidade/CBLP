@@ -11,7 +11,8 @@ echo "Verificando $DUMP"
 sha256sum --check --ignore-missing "${DUMP%.dump}.sha256" >/dev/null
 psql "$RESTORE_ADMIN_URL" -qc "create database $TMPDB"
 trap 'psql "$RESTORE_ADMIN_URL" -qc "drop database if exists $TMPDB" >/dev/null' EXIT
-pg_restore --no-owner --dbname="$BASE/$TMPDB" "$DUMP"
+psql "$BASE/$TMPDB" -qc "drop schema if exists public cascade"
+pg_restore --no-owner --no-acl --dbname="$BASE/$TMPDB" "$DUMP"
 psql "$BASE/$TMPDB" -At -c "select collection, count(*) from records group by collection order by 1" | sed 's/|/: /'
 PEOPLE=$(psql "$BASE/$TMPDB" -At -c "select count(*) from records where collection = 'people'")
 [ "$PEOPLE" -gt 0 ] || { echo "FALHA: backup sem cadastros"; exit 1; }

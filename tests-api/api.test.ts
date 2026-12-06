@@ -20,7 +20,7 @@ const stop = () => new Promise<void>((r) => { srv.once('exit', () => r()); srv.k
 class Client {
   cookie = ''
   async req(path: string, init: RequestInit = {}) {
-    const res = await fetch(BASE + path, { ...init, headers: { ...(init.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), ...(this.cookie ? { cookie: this.cookie } : {}), ...(init.headers ?? {}) } })
+    const res = await fetch(BASE + path, { ...init, headers: { ...(init.body instanceof FormData || Buffer.isBuffer(init.body) ? {} : { 'Content-Type': 'application/json' }), ...(this.cookie ? { cookie: this.cookie } : {}), ...(init.headers ?? {}) } })
     const set = res.headers.get('set-cookie'); if (set) this.cookie = set.split(';')[0]
     return { status: res.status, body: res.headers.get('content-type')?.includes('json') ? await res.json() : await res.text() }
   }
@@ -35,8 +35,8 @@ class Client {
 }
 
 beforeAll(async () => {
-  if (DB_URL) execSync(`psql "${DB_URL}" -c "drop table if exists records, files cascade"`, { stdio: 'ignore' })
-  else fs.rmSync(DATA, { force: true })
+  if (DB_URL) execSync(`psql "${DB_URL}" -c "drop table if exists records, files, auth_codes, rate_hits cascade; drop sequence if exists cblp_seq"`, { stdio: 'ignore' })
+  else { fs.rmSync(DATA, { force: true }); fs.rmSync(DATA.replace(/\.json$/, '.extra.json'), { force: true }) }
   await start()
 }, 60_000)
 afterAll(async () => { await stop() })
@@ -93,8 +93,12 @@ describe('API do App CBLP', () => {
 
   it('arquivo enviado só pode ser baixado por quem vê o documento', async () => {
     const ana = new Client(); await ana.login('anabeatriz.costa@email.com')
-    const fd = new FormData(); fd.append('file', new Blob([Buffer.from('%PDF-1.4 teste')], { type: 'application/pdf' }), 'atestado.pdf')
-    const up = await ana.req('/api/upload', { method: 'POST', body: fd })
+    const pdf = Buffer.from('%PDF-1.4 teste de atestado')
+    const st = await ana.req('/api/upload/start', { method: 'POST', body: JSON.stringify({ name: 'atestado.pdf', type: 'application/pdf', size: pdf.length }) })
+    expect(st.status).toBe(200)
+    const put = await ana.req(st.body.upload.url, { method: 'PUT', body: pdf, headers: st.body.upload.headers })
+    expect(put.status).toBe(200)
+    const up = await ana.req('/api/upload/finish', { method: 'POST', body: JSON.stringify({ fileId: st.body.fileId }) })
     expect(up.status).toBe(200)
     const fileId = up.body.fileId
     expect((await ana.action('upsertDocument', { docId: 'doc2', ownerKind: 'pessoa', ownerId: 'p_ana', type: 'Atestado médico de aptidão', fileName: 'atestado.pdf', size: up.body.size, fileId, validUntil: '2027-11-01' })).status).toBe(200)
@@ -105,9 +109,12 @@ describe('API do App CBLP', () => {
     expect((await lucas.req(`/api/files/${fileId}`)).status).toBe(403)
     const roberto = new Client(); await roberto.login('presidencia@flperj.org.br')
     expect((await roberto.req(`/api/files/${fileId}`)).status).toBe(403) // dado de saúde
-    const exe = new Blob([Buffer.from('MZ')], { type: 'application/x-msdownload' })
-    const fd2 = new FormData(); fd2.append('file', exe, 'virus.exe')
-    expect((await ana.req('/api/upload', { method: 'POST', body: fd2 })).status).toBe(400)
+    expect((await ana.req('/api/upload/start', { method: 'POST', body: JSON.stringify({ name: 'virus.exe', type: 'application/x-msdownload', size: 10 }) })).status).toBe(400)
+    expect((await ana.req('/api/upload/start', { method: 'POST', body: JSON.stringify({ name: 'grande.pdf', type: 'application/pdf', size: 11 * 1024 * 1024 }) })).status).toBe(400)
+    // outra pessoa não consegue enviar no lugar de quem iniciou, nem concluir um envio que não chegou
+    const st2 = await ana.req('/api/upload/start', { method: 'POST', body: JSON.stringify({ name: 'x.pdf', type: 'application/pdf', size: 10 }) })
+    expect((await lucas.req(st2.body.upload.url, { method: 'PUT', body: Buffer.from('0123456789'), headers: st2.body.upload.headers })).status).toBe(403)
+    expect((await ana.req('/api/upload/finish', { method: 'POST', body: JSON.stringify({ fileId: st2.body.fileId }) })).status).toBe(400)
   })
 
   it('conferência pública mostra só o mínimo', async () => {
