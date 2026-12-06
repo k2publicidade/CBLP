@@ -50,6 +50,17 @@ function mutex() {
 
 // ======================= Postgres =======================
 
+/** Tira da URL os parâmetros de SSL (ex.: ?sslmode=require da integração Supabase/Vercel): o pg os trata como
+ *  verificação completa e recusaria a cadeia de certificados do pooler. O SSL é configurado abaixo. */
+export function cleanUrl(url: string): string {
+  const q = url.indexOf('?')
+  if (q < 0) return url
+  const params = new URLSearchParams(url.slice(q + 1))
+  for (const k of [...params.keys()]) if (/^(ssl|uselibpqcompat$|supa$)/.test(k)) params.delete(k)
+  const rest = params.toString()
+  return url.slice(0, q) + (rest ? `?${rest}` : '')
+}
+
 export class PgStorage implements Storage {
   kind = 'postgres' as const
   private pool: pg.Pool
@@ -61,7 +72,7 @@ export class PgStorage implements Storage {
   constructor(url: string) {
     const remote = !/@(localhost|127\.0\.0\.1)(:|\/)/.test(url)
     this.pool = new pg.Pool({
-      connectionString: url,
+      connectionString: cleanUrl(url),
       // Em serverless cada instância usa poucas conexões; o pooler do Supabase (porta 6543) multiplexa.
       max: Number(process.env.PG_POOL_MAX ?? 3),
       idleTimeoutMillis: 10_000,

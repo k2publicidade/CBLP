@@ -39,17 +39,17 @@ npm install
 
 | Comando | Cobertura |
 |---|---|
-| `npm test` | 36 testes de permissão e visibilidade (critérios de aceite do briefing) |
-| `npm run test:api` | 11 testes da API real (login, permissões, arquivos, persistência; com `TEST_DATABASE_URL` usa Postgres e testa a auditoria imutável) |
+| `npm test` | 39 testes de permissão, visibilidade, migração do banco e conexão |
+| `npm run test:api` | 11 testes da API real (login, permissões, arquivos, persistência) + 4 de concorrência entre duas instâncias; com `TEST_DATABASE_URL` usa Postgres |
 | `npm run test:mobile` | 28 testes em iPhone 15, iPhone SE (WebKit) e Pixel 7, Galaxy S9+ (Chromium) |
-| `npm run test:e2e:servidor` | 6 testes ponta a ponta no modo produção, em iPhone e Android |
+| `npm run test:e2e:servidor` | 8 testes ponta a ponta no modo produção, em iPhone e Android |
 
 O GitHub Actions (`.github/workflows/ci.yml`) roda tudo a cada envio.
 
 ## Documentação
 
 - `docs/LANCAMENTO.md` — checklist de lançamento e o que depende da CBLP
-- `docs/DEPLOY.md` — publicar (Render ou qualquer servidor com Docker), variáveis, e-mail, domínio, backups
+- `docs/DEPLOY.md` — publicar na Vercel com Supabase (passo a passo), variáveis, e-mail, domínio, backups
 - `docs/MANUAL.md` — guia de uso por perfil
 - `docs/ACEITE.md` — roteiro de aceite por fase, com o teste automatizado de cada item
 - `docs/TESTE-MOBILE.md` — testar no Android e no iOS a partir de um PC Windows

@@ -72,5 +72,7 @@ export class SupabaseBlobs implements Blobs {
 
 export function createBlobs(cfg: { supabaseUrl: string; supabaseKey: string; bucket: string; uploadDir: string }): Blobs {
   if (cfg.supabaseUrl && cfg.supabaseKey) return new SupabaseBlobs(cfg.supabaseUrl, cfg.supabaseKey, cfg.bucket)
+  // Na Vercel o disco da função é temporário: sem Supabase Storage os arquivos se perderiam.
+  if (process.env.VERCEL) throw new Error('Na Vercel, defina SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY para guardar os arquivos.')
   return new DiskBlobs(cfg.uploadDir)
 }

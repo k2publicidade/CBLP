@@ -47,6 +47,8 @@ describe('API do App CBLP', () => {
     expect(r.body.userId).toBeNull()
     expect(r.body.db.people).toHaveLength(0)
     expect((await new Client().action('createDemand', {})).status).toBe(401)
+    // lista de contas de demonstração só existe em homologação com SHOW_CODES=true
+    expect((await new Client().req('/api/demo')).body.accounts).toEqual([])
   })
 
   it('login por código: código errado é recusado e o certo abre a sessão', async () => {

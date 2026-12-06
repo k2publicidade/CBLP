@@ -28,6 +28,7 @@ export interface ServerState { userId: string | null; db: Db; serverTime: string
 
 export const api = {
   state: () => call<ServerState>('/api/state'),
+  demoAccounts: () => call<{ accounts: { id: string; name: string; email: string }[] }>('/api/demo'),
   requestCode: (email: string) => call<{ ok: true; devCode?: string }>('/api/auth/code', { method: 'POST', body: JSON.stringify({ email }) }),
   verify: (email: string, code: string) => call<ServerState>('/api/auth/verify', { method: 'POST', body: JSON.stringify({ email, code }) }),
   logout: () => call<{ ok: true }>('/api/auth/logout', { method: 'POST' }),

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ArrowRight, ShieldCheck, ChevronLeft, QrCode, Mail, Check, RotateCcw } from 'lucide-react'
 import { useApp } from '../../data/store'
 import { PROFILES, UFS } from '../../data/labels'
@@ -62,12 +62,16 @@ function EntrarComCodigo({ onSignup, onVerify }: { onSignup: (email: string) => 
   const [devCode, setDevCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [demo, setDemo] = useState<{ id: string; name: string; email: string; note: string }[]>([])
+  useEffect(() => {
+    api.demoAccounts().then((r) => setDemo(DEMO.flatMap((d) => { const a = r.accounts.find((x) => x.id === d.id); return a ? [{ ...a, note: d.note }] : [] })), () => {})
+  }, [])
 
-  const pedir = async (e?: React.FormEvent) => {
+  const pedir = async (e?: React.FormEvent, to = email) => {
     e?.preventDefault()
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setErr('Informe um e-mail válido.')
+    if (!/^\S+@\S+\.\S+$/.test(to.trim())) return setErr('Informe um e-mail válido.')
     setBusy(true); setErr('')
-    try { const r = await api.requestCode(email.trim()); setSent(true); setDevCode(r.devCode ?? ''); toast('Enviamos um código para o seu e-mail', 'info') }
+    try { const r = await api.requestCode(to.trim()); setSent(true); setDevCode(r.devCode ?? ''); toast('Enviamos um código para o seu e-mail', 'info') }
     catch (x) { setErr(x instanceof ApiError ? x.message : 'Não foi possível enviar o código.') }
     finally { setBusy(false) }
   }
@@ -93,6 +97,18 @@ function EntrarComCodigo({ onSignup, onVerify }: { onSignup: (email: string) => 
               <Input id="lg-email" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => { setEmail(e.target.value); setErr('') }} placeholder="voce@email.com" />
             </Field>
             <Button type="submit" size="lg" full disabled={busy}>{busy ? 'Enviando…' : 'Receber código'}</Button>
+            {demo.length > 0 && (
+              <div className="mt-3 flex flex-col gap-2" data-testid="contas-demo">
+                <div className="eyebrow">Ambiente de testes · entre como</div>
+                {demo.map((d) => (
+                  <button key={d.id} type="button" disabled={busy} onClick={() => { setEmail(d.email); pedir(undefined, d.email) }}
+                    className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3 text-left active:scale-[.99]">
+                    <span className="min-w-0 flex-1"><b className="block text-[14.5px] text-ink">{d.name}</b><span className="block truncate text-[13px] text-muted">{d.note}</span></span>
+                    <ArrowRight size={18} className="text-muted" />
+                  </button>
+                ))}
+              </div>
+            )}
           </form>
         ) : (
           <form onSubmit={confirmar} className="flex flex-col gap-3" noValidate>

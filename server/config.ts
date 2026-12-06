@@ -14,7 +14,8 @@ export const config = {
   port: Number(env.PORT ?? 8787),
   /** Ambiente: 'producao' (dados reais) ou 'homologacao' (testes, pode ter dados de demonstração). */
   appEnv: (env.APP_ENV ?? (prod ? 'producao' : 'desenvolvimento')) as 'producao' | 'homologacao' | 'desenvolvimento',
-  databaseUrl: env.DATABASE_URL ?? '',
+  /** DATABASE_URL, ou POSTGRES_URL criada pela integração Supabase da Vercel (pooler, porta 6543). */
+  databaseUrl: env.DATABASE_URL || env.POSTGRES_URL || '',
   dataFile: env.DATA_FILE ?? 'data/db.json',
   uploadDir: env.UPLOAD_DIR ?? 'uploads',
   supabaseUrl: env.SUPABASE_URL ?? '',

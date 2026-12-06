@@ -92,6 +92,13 @@ export function createApp(storage: Storage, blobs: Blobs) {
 
   app.get('/api/health', async (c) => c.json({ ok: await storage.health(), storage: storage.kind, files: blobs.kind, env: config.appEnv, time: new Date().toISOString() }))
 
+  // Homologação com dados fictícios: lista as contas de demonstração para a tela de entrada. Nunca em produção.
+  app.get('/api/demo', async (c) => {
+    if (!(config.showCodes && config.demoData)) return c.json({ accounts: [] })
+    const db = await storage.read()
+    return c.json({ accounts: db.people.filter((p) => p.status === 'ativo').map((p) => ({ id: p.id, name: p.name, email: p.email })) })
+  })
+
   app.get('/api/state', async (c) => {
     const db = await storage.read()
     const userId = currentUser(c, db)

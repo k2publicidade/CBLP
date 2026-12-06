@@ -54,3 +54,15 @@ test('conferência pública da carteirinha pelo servidor', async ({ page }) => {
   await expect(page.getByText('Carteirinha autêntica')).toBeVisible()
   await expect(page.getByText('Ana B. C.')).toBeVisible()
 })
+
+test('homologação: entrar tocando numa conta de demonstração', async ({ page }) => {
+  await page.goto('/')
+  const contas = page.getByTestId('contas-demo')
+  await expect(contas.getByRole('button')).toHaveCount(12)
+  await contas.getByRole('button', { name: /Marcos Vianna/ }).tap()
+  const aviso = page.getByText(/o código é/)
+  await expect(aviso).toBeVisible()
+  await page.getByLabel('Código de acesso').fill((await aviso.locator('b').innerText()).trim())
+  await page.getByRole('button', { name: 'Entrar' }).tap()
+  await expect(page.getByRole('navigation', { name: 'Navegação principal' })).toBeVisible()
+})
