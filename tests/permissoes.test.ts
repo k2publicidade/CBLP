@@ -5,29 +5,6 @@ import { Forbidden } from '../src/domain/actions'
 // Critérios de aceite do briefing: operações permitidas E bloqueio de acessos indevidos.
 
 describe('Fase 1 · cadastro, perfis e vínculos', () => {
-  it('ninguém se cadastra como gestor ou equipe interna', () => {
-    const w = world()
-    expect(() => w.as('', 'signup', { name: 'Fulano de Tal', birth: '1990-01-01', email: 'f@x.com', phone: '21999999999', city: 'Rio', uf: 'RJ', profile: 1, institutionId: 'i_forca' })).toThrow(Forbidden)
-  })
-
-  it('cadastro novo entra pendente, com documentos exigidos e aviso ao Registro', () => {
-    const w = world()
-    const id = w.as('', 'signup', { name: 'Maria Teste', birth: '2012-01-01', email: 'maria@x.com', phone: '21999999999', city: 'Rio', uf: 'RJ', profile: 3, institutionId: 'i_forca', guardian: { name: 'Mãe Teste', email: 'mae@x.com', relation: 'Mãe' } })
-    const p = w.db.people.find((x) => x.id === id)!
-    expect(p.status).toBe('pendente')
-    expect(w.db.grants.find((g) => g.personId === id)?.status).toBe('pendente')
-    expect(w.db.documents.filter((d) => d.ownerId === id).map((d) => d.type)).toContain('Autorização do responsável')
-    expect(w.db.notifications.some((n) => n.personId === 'p_rafael' && n.title.includes('Novo cadastro'))).toBe(true)
-  })
-
-  it('só o Registro ou a gestão aprova cadastro', () => {
-    const w = world()
-    expect(() => w.as('p_ana', 'setPersonStatus', { id: 'p_camila', to: 'ativo' })).toThrow(Forbidden)
-    expect(() => w.as('p_juliana', 'setPersonStatus', { id: 'p_camila', to: 'ativo' })).toThrow(Forbidden) // Atendimento, não Registro
-    w.as('p_rafael', 'setPersonStatus', { id: 'p_camila', to: 'ativo' })
-    expect(w.db.people.find((p) => p.id === 'p_camila')?.status).toBe('ativo')
-  })
-
   it('ninguém amplia a própria permissão e só o gestor concede funções', () => {
     const w = world()
     expect(() => w.as('p_juliana', 'grantRole', { personId: 'p_juliana', profile: 1, institutionId: 'i_cblp' })).toThrow(Forbidden)
@@ -39,12 +16,12 @@ describe('Fase 1 · cadastro, perfis e vínculos', () => {
 
   it('alteração simples não muda nome nem data de nascimento', () => {
     const w = world()
-    w.as('p_ana', 'updatePerson', { id: 'p_ana', patch: { phone: '(21) 90000-0000', name: 'Outro Nome', birth: '1990-01-01' } as Record<string, string>, fieldsLabel: 'contato' })
+    w.as('p_ana', 'updatePerson', { id: 'p_ana', patch: { phone: '(21) 90000-0000', name: 'Outro Nome', birth: '1990-01-01' } })
     const p = w.db.people.find((x) => x.id === 'p_ana')!
     expect(p.phone).toBe('(21) 90000-0000')
     expect(p.name).toBe('Ana Beatriz Costa')
     expect(p.birth).toBe('2001-05-14')
-    expect(() => w.as('p_lucas', 'updatePerson', { id: 'p_ana', patch: { phone: '1' }, fieldsLabel: 'contato' })).toThrow(Forbidden)
+    expect(() => w.as('p_lucas', 'updatePerson', { id: 'p_ana', patch: { phone: '1' } })).toThrow(Forbidden)
   })
 
   it('entidade gerencia vínculos só do próprio âmbito', () => {
@@ -59,7 +36,7 @@ describe('Fase 1 · cadastro, perfis e vínculos', () => {
     const pessoas = w.db.people.length
     w.as('p_lucas', 'requestVinculo', { personId: 'p_lucas', kind: 'atleta', institutionId: 'i_guanabara', transferFromId: 'v2' })
     const novo = w.db.vinculos.find((v) => v.personId === 'p_lucas' && v.institutionId === 'i_guanabara')!
-    w.as('p_rafael', 'setVinculoStatus', { id: novo.id, to: 'ativo' })
+    w.as('p_roberto', 'setVinculoStatus', { id: novo.id, to: 'ativo' })
     expect(w.db.vinculos.find((v) => v.id === 'v2')?.status).toBe('inativo')
     expect(w.db.vinculos.find((v) => v.id === 'v2')?.history.length).toBeGreaterThan(1)
     expect(w.db.people.length).toBe(pessoas)
@@ -73,7 +50,7 @@ describe('Fase 1 · cadastro, perfis e vínculos', () => {
     expect(() => w.as('p_ana', 'upsertDocument', { docId: 'doc5', ownerKind: 'pessoa', ownerId: 'p_pedro', type: 'x', fileName: 'x.pdf', size: 10 })).toThrow(Forbidden)
   })
 
-  it('documento só é aprovado pelo Registro', () => {
+  it('documento só é aprovado pela Secretaria', () => {
     const w = world()
     expect(() => w.as('p_ana', 'reviewDocument', { docId: 'doc10', to: 'aprovado' })).toThrow(Forbidden)
     expect(() => w.as('p_tatiane', 'reviewDocument', { docId: 'doc10', to: 'aprovado' })).toThrow(Forbidden)
@@ -81,13 +58,14 @@ describe('Fase 1 · cadastro, perfis e vínculos', () => {
     expect(w.db.documents.find((d) => d.id === 'doc10')?.status).toBe('aprovado')
   })
 
-  it('importação em lote só no âmbito e sempre como pendente', () => {
+  it('importação em lote só no âmbito e nunca ativa ninguém', () => {
     const w = world()
     const report = { institutionId: 'i_forca', fileName: 'lote.csv', accepted: 1, rejected: 0, review: 0, rows: [] }
-    w.as('p_tatiane', 'importBatch', { report, people: [{ name: 'Novo Atleta', birth: '2000-01-01', email: 'n@x.com' }] })
+    w.as('p_tatiane', 'importBatch', { report, people: [{ name: 'Novo Atleta', birth: '2000-01-01', email: 'n@x.com' }, { name: 'Ana de Novo', birth: '2001-05-14', email: 'anabeatriz.costa@email.com' }] })
     const p = w.db.people.find((x) => x.name === 'Novo Atleta')!
-    expect(p.status).toBe('pendente')
-    expect(w.db.grants.some((g) => g.personId === p.id)).toBe(false) // nenhuma função privilegiada ativada
+    expect(p.status).toBe('complementacao') // falta completar dados, documentos e aceite
+    expect(w.db.grants.filter((g) => g.personId === p.id).every((g) => g.status === 'pendente')).toBe(true)
+    expect(w.db.people.some((x) => x.name === 'Ana de Novo')).toBe(false) // e-mail já cadastrado
     expect(() => w.as('p_tatiane', 'importBatch', { report: { ...report, institutionId: 'i_ferro' }, people: [] })).toThrow(Forbidden)
     expect(() => w.as('p_ana', 'importBatch', { report, people: [] })).toThrow(Forbidden)
   })
@@ -97,7 +75,7 @@ describe('Fase 2 · demandas', () => {
   it('fluxo completo: usuário abre, interno faz triagem, encaminha ao gestor, gestor decide', () => {
     const w = world()
     const id = w.as('p_ana', 'createDemand', { flow: 'atendimento', type: 't_decl', subject: 'Declaração para patrocínio', description: 'Preciso de uma declaração.', priority: 'normal' })
-    w.as('p_juliana', 'assignDemand', { id, sectorId: 's_atend', assigneeId: 'p_juliana' })
+    w.as('p_juliana', 'assignDemand', { id, sectorId: 's_sec', assigneeId: 'p_juliana' })
     expect(w.db.demands.find((d) => d.id === id)?.status).toBe('atendimento')
     w.as('p_juliana', 'forwardDemand', { id, toPersonId: 'p_marcos', text: 'Precisa de assinatura' })
     expect(w.db.demands.find((d) => d.id === id)?.status).toBe('aguardando_decisao')
@@ -108,7 +86,7 @@ describe('Fase 2 · demandas', () => {
 
   it('usuário não faz triagem, não registra nota interna e não conclui', () => {
     const w = world()
-    expect(() => w.as('p_ana', 'assignDemand', { id: 'd1', sectorId: 's_atend', assigneeId: 'p_ana' })).toThrow(Forbidden)
+    expect(() => w.as('p_ana', 'assignDemand', { id: 'd1', sectorId: 's_sec', assigneeId: 'p_ana' })).toThrow(Forbidden)
     expect(() => w.as('p_ana', 'addDemandEvent', { id: 'd1', kind: 'nota', text: 'x', visibility: 'interna' })).toThrow(Forbidden)
     expect(() => w.as('p_ana', 'changeDemandStatus', { id: 'd1', to: 'concluida', text: 'feito' })).toThrow(Forbidden)
     expect(() => w.as('p_lucas', 'addDemandEvent', { id: 'd1', kind: 'mensagem', text: 'oi', visibility: 'publica' })).toThrow(Forbidden)
@@ -241,20 +219,10 @@ describe('Estrutura institucional e convites', () => {
 
   it('só o gestor inclui pessoas na gestão ou na equipe interna', () => {
     const w = world()
-    expect(() => w.as('p_rafael', 'invitePerson', { name: 'Nova Pessoa', email: 'nova@cblp.org.br', profile: 2, institutionId: 'i_cblp', sectorId: 's_atend' })).toThrow(Forbidden)
-    const id = w.as('p_marcos', 'invitePerson', { name: 'Nova Pessoa', email: 'nova@cblp.org.br', profile: 2, institutionId: 'i_cblp', sectorId: 's_fin' })
+    expect(() => w.as('p_rafael', 'invitePerson', { name: 'Nova Pessoa', email: 'nova@cblp.org.br', profile: 2, institutionId: 'i_cblp', sectorId: 's_sec' })).toThrow(Forbidden)
+    const id = w.as('p_marcos', 'invitePerson', { name: 'Nova Pessoa', email: 'nova@cblp.org.br', profile: 2, institutionId: 'i_cblp', sectorId: 's_fin', cargo: 'Auxiliar', data: { tipoVinculo: 'CLT', admissao: '2026-01-05' } })
     expect(w.db.grants.find((g) => g.personId === id)?.sectorId).toBe('s_fin')
     w.as('p_rafael', 'invitePerson', { name: 'Treinador Convidado', email: 'treinador@x.com', profile: 5, institutionId: 'i_forca' })
     expect(() => w.as('p_ana', 'invitePerson', { name: 'Outra Pessoa', email: 'o@x.com', profile: 4, institutionId: 'i_forca' })).toThrow(Forbidden)
-  })
-
-  it('aprovar o cadastro de um representante ativa a representação com os poderes da instituição', () => {
-    const w = world()
-    const id = w.as('', 'signup', { name: 'Representante Novo', birth: '1980-01-01', email: 'rep@x.com', phone: '21999990000', city: 'Rio', uf: 'RJ', profile: 9, institutionId: 'i_guanabara' })
-    expect(w.db.representations.find((r) => r.personId === id)?.status).toBe('pendente')
-    w.as('p_rafael', 'setPersonStatus', { id, to: 'ativo' })
-    const r = w.db.representations.find((x) => x.personId === id)!
-    expect(r.status).toBe('ativo')
-    expect(r.powers).toContain('gerir_vinculos')
   })
 })

@@ -2,25 +2,39 @@ import type { DemandStatus, DocStatus, Priority, ProfileId, Situacao, Institutio
 
 export const PROFILES: Record<ProfileId, { name: string; short: string; desc: string }> = {
   1: { name: 'Gestor', short: 'Gestor', desc: 'Supervisiona a operação, acompanha indicadores e decide encaminhamentos.' },
-  2: { name: 'Interno / RH', short: 'Interno', desc: 'Recebe e trata solicitações, distribui atividades entre setores.' },
-  3: { name: 'Iniciante / base', short: 'Iniciante', desc: 'Faz solicitações, recebe treinos e acessa cursos permitidos.' },
-  4: { name: 'Atleta', short: 'Atleta', desc: 'Mantém dados esportivos, registra treinos e atividades educacionais.' },
-  5: { name: 'Treinador', short: 'Treinador', desc: 'Prescreve e acompanha treinos de praticantes vinculados.' },
-  6: { name: 'Árbitro', short: 'Árbitro', desc: 'Mantém qualificações, acessa formação e certificados.' },
-  7: { name: 'Profissional auxiliar', short: 'Prof. auxiliar', desc: 'Nutrição, fisioterapia, medicina ou psicologia, em atividades autorizadas.' },
-  8: { name: 'Federação', short: 'Federação', desc: 'Representante identificado administra informações da federação.' },
-  9: { name: 'Entidade', short: 'Entidade', desc: 'Representante identificado atua em nome de clube, associação ou núcleo.' },
+  2: { name: 'Interno / RH', short: 'Interno', desc: 'Funcionários da CBLP, organizados em setores. A Secretaria valida os cadastros.' },
+  3: { name: 'Iniciante / base', short: 'Iniciante', desc: 'Recebe treinos, faz requerimentos à Secretaria e fala com o treinador e a entidade.' },
+  4: { name: 'Atleta', short: 'Atleta', desc: 'Compete por uma entidade: treinos, categorias, resultados e convocações.' },
+  5: { name: 'Treinador', short: 'Treinador', desc: 'Prescreve treinos, registra o peso dos iniciantes e inscreve seus atletas.' },
+  6: { name: 'Árbitro', short: 'Árbitro', desc: 'Vê as escalas, registra atuações e acompanha a validade do nível.' },
+  7: { name: 'Profissional auxiliar', short: 'Prof. auxiliar', desc: 'Medicina, fisioterapia, nutrição, psicologia ou educação física: registra atendimentos.' },
+  8: { name: 'Federação', short: 'Federação', desc: 'Confirma vínculos do seu estado e inscreve atletas em competições nacionais.' },
+  9: { name: 'Entidade', short: 'Entidade', desc: 'Clube, associação ou núcleo: confirma vínculos e inscreve atletas.' },
 }
 
 type Tone = 'ok' | 'warn' | 'danger' | 'info' | 'neutral' | 'primary' | 'gold'
 
 export const SITUACAO: Record<Situacao, { label: string; tone: Tone }> = {
-  pendente: { label: 'Pendente de análise', tone: 'warn' },
-  complementacao: { label: 'Em complementação', tone: 'info' },
+  pendente: { label: 'Pendente', tone: 'warn' },
+  em_analise: { label: 'Em análise', tone: 'info' },
+  complementacao: { label: 'Com exigência', tone: 'warn' },
   ativo: { label: 'Ativo', tone: 'ok' },
   rejeitado: { label: 'Rejeitado', tone: 'danger' },
   suspenso: { label: 'Suspenso', tone: 'danger' },
+  vencido: { label: 'Vencido', tone: 'danger' },
   inativo: { label: 'Inativo', tone: 'neutral' },
+}
+
+/** O que cada situação significa para quem se cadastrou. */
+export const SITUACAO_HINT: Record<Situacao, string> = {
+  pendente: 'Cadastro enviado. Aguarda a confirmação do vínculo pela entidade, pela federação ou pela CBLP.',
+  em_analise: 'A Secretaria está conferindo os dados e os documentos.',
+  complementacao: 'Falta corrigir ou enviar algo. Depois do envio, o cadastro volta para análise.',
+  ativo: 'Dados e documentos conferidos.',
+  rejeitado: 'Cadastro não aprovado. Fale com a Secretaria.',
+  suspenso: 'Suspenso por decisão administrativa ou disciplinar.',
+  vencido: 'A validade do atestado ou do registro acabou. Envie o documento novo para reativar.',
+  inativo: 'Cadastro encerrado.',
 }
 
 export const DEMAND_STATUS: Record<DemandStatus, { label: string; tone: Tone; hint: string }> = {

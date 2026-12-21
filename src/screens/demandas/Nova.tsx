@@ -28,7 +28,7 @@ export function NovaDemanda({ flow: flowProp, recipientId }: { flow?: DemandFlow
   const toast = useApp((s) => s.toast)
   const flow: DemandFlow = staff ? flowProp ?? 'atendimento' : 'atendimento'
 
-  const types = c.db.demandTypes.filter((t) => flow === 'atendimento' ? !['t_doc', 't_int'].includes(t.id) : flow === 'gestao' ? ['t_doc', 't_cad', 't_filia', 't_evento', 't_curso'].includes(t.id) : t.id === 't_int')
+  const types = c.db.demandTypes.filter((t) => flow === 'atendimento' ? !['t_doc', 't_int', 't_susp'].includes(t.id) : flow === 'gestao' ? ['t_doc', 't_cad', 't_filia', 't_evento', 't_curso'].includes(t.id) : t.id === 't_int')
   const [type, setType] = useState(flow === 'gestao' ? 't_doc' : flow === 'interno' ? 't_int' : '')
   const [subject, setSubject] = useState('')
   const [description, setDescription] = useState('')
@@ -36,7 +36,7 @@ export function NovaDemanda({ flow: flowProp, recipientId }: { flow?: DemandFlow
   const [file, setFile] = useState<{ name: string; size: number; fileId?: string } | null>(null)
   const [recipients, setRecipients] = useState<string[]>(recipientId ? [recipientId] : [])
   const [q, setQ] = useState('')
-  const [sectorId, setSectorId] = useState('s_reg')
+  const [sectorId, setSectorId] = useState('s_sec')
   const [assigneeId, setAssigneeId] = useState('')
   const [tried, setTried] = useState(false)
 
@@ -101,8 +101,8 @@ export function NovaDemanda({ flow: flowProp, recipientId }: { flow?: DemandFlow
 
   return (
     <Screen title={title} back subtitle={DEMAND_FLOW[flow].desc}
-      footer={
-        <div className="flex flex-col gap-2">
+      layout="narrow" footerAt="bottom" footer={
+        <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-4">
           {tried && !valid && <p className="text-center text-[12.5px] text-danger">Revise os campos destacados.</p>}
           <Button full size="lg" icon={<Send size={18} />} onClick={submit}>
             {flow === 'gestao' ? (recipients.length > 1 ? `Enviar a ${recipients.length} pessoas` : 'Enviar pedido') : flow === 'interno' ? 'Criar atividade' : 'Enviar solicitação'}
@@ -111,9 +111,9 @@ export function NovaDemanda({ flow: flowProp, recipientId }: { flow?: DemandFlow
       }>
       {/* Remetente */}
       <Card className="flex items-center gap-3">
-        {acting ? <span className="grid size-10 place-items-center rounded-full bg-primary-soft text-primary"><Building2 size={20} /></span> : <Avatar name={me?.name ?? ''} hue={me?.avatarHue} size={40} />}
+        {acting ? <span className="grid size-10 place-items-center rounded-full bg-primary-soft text-primary"><Building2 size={20} /></span> : <Avatar name={me?.name ?? ''} hue={me?.avatarHue} photo={me?.photo} size={40} />}
         <div className="min-w-0 flex-1">
-          <div className="eyebrow">Enviando como</div>
+          <div className="text-[13px] font-semibold text-muted">Enviando como</div>
           <div className="truncate text-[15px] font-semibold">{acting ? acting.shortName : me?.name}</div>
           {acting && <div className="text-[12.5px] text-muted">Representante: {me?.name}</div>}
         </div>
@@ -123,7 +123,7 @@ export function NovaDemanda({ flow: flowProp, recipientId }: { flow?: DemandFlow
       {flow === 'atendimento' && (
         <Section>
           <StepTitle n={++step} title="Sobre o que é?" hint="Cada assunto vai direto ao setor responsável." />
-          <div className="grid grid-cols-1 gap-2">
+          <div className="grid gap-2 lg:grid-cols-2">
             {types.map((x) => (
               <button key={x.id} onClick={() => setType(x.id)} aria-pressed={type === x.id}
                 className={cx('flex items-center gap-3 rounded-2xl border p-3.5 text-left transition', type === x.id ? 'border-primary bg-primary-soft' : 'border-line bg-surface hover:border-primary/40')}>
@@ -149,14 +149,14 @@ export function NovaDemanda({ flow: flowProp, recipientId }: { flow?: DemandFlow
                 const p = c.db.people.find((x) => x.id === id)
                 return (
                   <button key={id} onClick={() => toggle(id)} className="flex items-center gap-1.5 rounded-full border border-line bg-surface py-1 pl-1 pr-2.5 text-[13px] font-medium">
-                    <Avatar name={p?.name ?? ''} hue={p?.avatarHue} size={24} />{p?.name.split(' ').slice(0, 2).join(' ')}<X size={14} className="text-muted" />
+                    <Avatar name={p?.name ?? ''} hue={p?.avatarHue} photo={p?.photo} size={24} />{p?.name.split(' ').slice(0, 2).join(' ')}<X size={14} className="text-muted" />
                   </button>
                 )
               })}
               <button onClick={() => setRecipients([])} className="text-[13px] font-semibold text-primary">Limpar</button>
             </div>
           )}
-          <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
+          <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:flex-wrap lg:px-0">
             {segments.map((s) => (
               <button key={s.key} onClick={() => setRecipients((r) => [...new Set([...r, ...s.ids])])} className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-dashed border-primary/50 px-3 text-[13px] font-semibold text-primary">
                 + {s.label} <span className="tnum text-muted">{s.ids.length}</span>
@@ -170,7 +170,7 @@ export function NovaDemanda({ flow: flowProp, recipientId }: { flow?: DemandFlow
               const profs = profilesOf(c.db, p.id)
               return (
                 <button key={p.id} onClick={() => toggle(p.id)} className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left hover:bg-surface-2/50" aria-pressed={on}>
-                  <Avatar name={p.name} hue={p.avatarHue} size={34} />
+                  <Avatar name={p.name} hue={p.avatarHue} photo={p.photo} size={34} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[14.5px] font-medium">{p.name}</span>
                     <span className="block truncate text-[12.5px] text-muted">{p.cblpId}{profs.length ? ' · ' + profs.map((x: ProfileId) => PROFILES[x].short).join(', ') : ''}</span>

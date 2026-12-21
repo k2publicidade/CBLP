@@ -3,7 +3,7 @@ import { Lock, Plus, UserPlus, Pencil, Eye, Check, X, Info } from 'lucide-react'
 import { useApp } from '../../data/store'
 import { useCtx, useGo } from '../../nav'
 import { canManageCourses } from '../../data/permissions'
-import { Screen, Section, Card, List, Row, Pill, Empty, Button, Stat, Sheet, Search, Banner, Progress } from '../../ui'
+import { Screen, Section, Card, List, Row, Pill, Empty, Button, Stat, Sheet, Search, Banner, Progress, Grid } from '../../ui'
 import { PersonInline, personName } from '../../ui/domain'
 import { Cover, COURSE_STATUS, DeliveryPill } from './shared'
 import { ago, normalize } from '../../data/util'
@@ -40,9 +40,9 @@ export function GestaoCursos() {
   const people = c.db.people.filter((p) => p.status === 'ativo' && (!q || normalize(p.name).includes(normalize(q)) || p.cblpId.toLowerCase().includes(q.toLowerCase())))
 
   return (
-    <Screen title="Gestão de cursos" back eyebrow="Fase 4 · Cursos"
+    <Screen title="Gestão de cursos" back
       actions={<Button size="sm" icon={<Plus size={16} />} onClick={() => go({ name: 'editar-curso' })}>Novo curso</Button>}>
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         <Stat label="Publicados" value={c.db.courses.filter((x) => x.status === 'publicado').length} sub={`${c.db.courses.length} cursos no total`} />
         <Stat label="Matrículas ativas" value={ens.filter((e) => e.status === 'ativa').length} />
         <Stat label="Aguardando liberação" value={pending.length} tone={pending.length ? 'warn' : undefined} />
@@ -59,7 +59,7 @@ export function GestaoCursos() {
                 <div key={e.id} className="flex flex-col gap-2.5 px-4 py-3">
                   <PersonInline id={e.personId} sub={`${co.title} · ${ago(e.enrolledAt)}`} />
                   {pre && <Pill tone="warn">Pré-requisito não concluído</Pill>}
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 lg:max-w-[300px]">
                     <Button size="sm" variant="secondary" full icon={<X size={15} />} onClick={() => { approve(e.id, false); toast('Matrícula recusada', 'info') }}>Recusar</Button>
                     <Button size="sm" full icon={<Check size={15} />} onClick={() => { approve(e.id, true); toast(`Matrícula de ${personName(e.personId).split(' ')[0]} liberada`) }}>Liberar</Button>
                   </div>
@@ -71,7 +71,7 @@ export function GestaoCursos() {
       )}
 
       <Section title="Cursos">
-        <div className="flex flex-col gap-2.5">
+        <Grid>
           {c.db.courses.map((co) => {
             const s = stats(co)
             return (
@@ -94,7 +94,7 @@ export function GestaoCursos() {
               </Card>
             )
           })}
-        </div>
+        </Grid>
       </Section>
 
       <Banner tone="info" icon={<Info size={19} />} title="Autoria e permissões">

@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
-/* Layout: app de telefone — coluna única de até 480px, barra superior por tela, barra inferior de abas.
+/* Layout: telefone — coluna única, título por tela, abas embaixo. Computador (1024px ou mais) — menu lateral, barra de topo com busca,
+   tabelas e colunas (src/shell).
    Identidade: azul-marinho da confederação + dourado das anilhas; tipografia condensada de placar para títulos e números. */
 :root {
   --bg: #F2F4F8;
@@ -90,10 +91,23 @@ h1, h2, h3 { text-wrap: balance; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 6px; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
+button[aria-expanded]:disabled { cursor: default; }
 .scroll-area { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
 .pad-x { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+/* Computador */
+@media (min-width: 1024px) { .pc-form > * { padding-left: max(40px, calc(50% - 320px)); padding-right: max(40px, calc(50% - 320px)); } }
+.side-scroll { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .18) transparent; }
+.pc-columns { columns: 2; column-gap: 24px; }
+.pc-columns > * { break-inside: avoid; margin-bottom: 24px; }
+.pc-columns > .pc-full { column-span: all; }
+/* Botões de largura total no telefone voltam ao tamanho natural no título e nos rodapés do computador. */
+.pc-actions > *, .pc-actions > div { width: auto; }
+.pc-actions button, .pc-footer > button, .pc-footer > :not(.pc-wide) button:not([role="tab"]) { width: auto; flex: none; }
+.pc-footer { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+.pc-footer > .pc-wide { flex: 1; }
 
 @keyframes sheet-in { from { transform: translateY(24px); opacity: 0 } to { transform: none; opacity: 1 } }
 @keyframes fade-in { from { opacity: 0 } to { opacity: 1 } }

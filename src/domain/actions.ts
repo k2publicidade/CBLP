@@ -3,45 +3,16 @@
 // Cada ação verifica a permissão de quem age ANTES de alterar o banco: a tela nunca é a única barreira.
 import type { Db } from '../data/db'
 import type {
-  Announcement, Certificate, Course, Demand, DemandEvent, DemandFlow, DemandStatus, DocumentRec, Execution, Notification,
-  Plan, PlanItem, Priority, ProfileId, Session, Situacao, VideoUpload, Vinculo, ImportReport, Institution,
+  Announcement, Certificate, Course, Demand, DemandEvent, DemandFlow, DemandStatus, Execution,
+  Plan, PlanItem, Priority, Session, VideoUpload,
 } from '../data/types'
 import * as P from '../data/permissions'
+import { type ActionCtx, DAY, Forbidden, Invalid, audit, clean, guardiansOf, instShort, isActiveUser, must, nameOf, need, notify, pctx, staffOf } from './core'
+import * as Cadastro from './cadastro'
+import * as Operacao from './operacao'
 
-export interface ActionCtx {
-  userId: string // '' para quem ainda não tem conta (cadastro)
-  actingInstitutionId?: string
-  online: boolean
-  now: string
-  uid: (prefix: string) => string
-}
-
-export class Forbidden extends Error {
-  status = 403
-  constructor(msg = 'Você não tem permissão para esta ação.') { super(msg) }
-}
-export class Invalid extends Error {
-  status = 400
-}
-
-const DAY = 86400000
-const pctx = (db: Db, c: ActionCtx): P.Ctx => ({ db, userId: c.userId, actingInstitutionId: c.actingInstitutionId })
-const need = (ok: unknown, msg?: string) => { if (!ok) throw new Forbidden(msg) }
-const must = <T>(v: T | undefined | null, what: string): T => { if (v == null) throw new Invalid(`${what} não encontrado.`); return v }
-const nameOf = (db: Db, id?: string) => db.people.find((p) => p.id === id)?.name ?? '—'
-const instShort = (db: Db, id?: string) => db.institutions.find((i) => i.id === id)?.shortName ?? '—'
-const staffOf = (db: Db, sectorId?: string) => db.grants.filter((g) => g.status === 'ativo' && g.profile === 2 && (!sectorId || g.sectorId === sectorId)).map((g) => g.personId)
-const guardiansOf = (db: Db, personId: string) => db.guardianships.filter((g) => g.subjectId === personId && g.kind === 'responsavel' && g.status === 'ativo').map((g) => g.holderId)
-const isActiveUser = (db: Db, c: ActionCtx) => { const p = db.people.find((x) => x.id === c.userId); return !!p && p.status !== 'rejeitado' && p.status !== 'suspenso' && p.status !== 'inativo' }
-const clean = (s: unknown, max = 4000) => String(s ?? '').trim().slice(0, max)
-
-export function audit(db: Db, c: ActionCtx, action: string, target: string, detail?: string) {
-  db.audit = [{ id: c.uid('au'), at: c.now, actorId: c.userId || 'sistema', actingInstitutionId: c.actingInstitutionId, action, target, detail }, ...db.audit]
-}
-export function notify(db: Db, c: ActionCtx, personIds: string[], n: Omit<Notification, 'id' | 'personId' | 'at'>) {
-  const uniq = [...new Set(personIds)].filter((p) => p && p !== c.userId)
-  db.notifications = [...uniq.map((personId) => ({ ...n, id: c.uid('n'), personId, at: c.now })), ...db.notifications]
-}
+export { type ActionCtx, Forbidden, Invalid, audit, notify } from './core'
+export { canManageVinculo, defaultPowers, expireRegistrations, type SignupArgs } from './cadastro'
 
 // ---------------- Sessão ----------------
 
@@ -65,206 +36,6 @@ function markAllRead(db: Db, c: ActionCtx) {
   db.notifications = db.notifications.map((n) => (n.personId === c.userId && !n.readAt ? { ...n, readAt: c.now } : n))
 }
 
-// ---------------- Fase 1: cadastro e vínculos ----------------
-
-export function defaultPowers(db: Db, institutionId: string) {
-  const fed = db.institutions.find((i) => i.id === institutionId)?.type === 'federacao'
-  return fed ? ['gerir_vinculos', 'enviar_demandas', 'ver_indicadores', 'importar_lote', 'enviar_comunicados'] : ['gerir_vinculos', 'enviar_demandas', 'ver_indicadores', 'importar_lote']
-}
-
-export interface SignupArgs { id?: string; name: string; birth: string; email: string; phone: string; city: string; uf: string; cpf?: string; profile: ProfileId; institutionId: string; coachId?: string; category?: string; guardian?: { name: string; email: string; relation: string } }
-
-function signup(db: Db, c: ActionCtx, p: SignupArgs) {
-  if (p.profile === 1 || p.profile === 2) throw new Forbidden('Perfis de gestão e equipe interna são concedidos pela CBLP.')
-  if (!/^\S+@\S+\.\S+$/.test(p.email) || clean(p.name).split(' ').length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(p.birth)) throw new Invalid('Dados de cadastro incompletos.')
-  if (db.people.some((x) => x.email.toLowerCase() === p.email.toLowerCase())) throw new Invalid('Já existe uma conta com este e-mail.')
-  must(db.institutions.find((i) => i.id === p.institutionId), 'Instituição')
-  const id = p.id && /^p_[a-z0-9]{6,}$/.test(p.id) && !db.people.some((x) => x.id === p.id) ? p.id : c.uid('p')
-  const now = c.now
-  const seq = 28100 + db.people.length
-  db.people = [...db.people, { id, name: clean(p.name, 120), birth: p.birth, email: clean(p.email, 160), phone: clean(p.phone, 40), city: clean(p.city, 80), uf: clean(p.uf, 2), cpf: p.cpf ? clean(p.cpf, 20) : undefined, cblpId: `CBLP-0${seq}`, status: 'pendente', statusHistory: [{ at: now, by: id, to: 'pendente' }], createdAt: now, lgpdConsentAt: now, avatarHue: (seq * 47) % 360, bodyweightCategory: p.category }]
-  db.grants = [...db.grants, { id: c.uid('g'), personId: id, profile: p.profile, institutionId: p.institutionId, status: 'pendente', start: now.slice(0, 10), history: [{ at: now, by: id, to: 'pendente' }] }]
-  const kind: Vinculo['kind'] | null = p.profile === 4 ? 'atleta' : p.profile === 3 ? 'iniciante' : p.profile === 5 ? 'treinador' : p.profile === 6 ? 'arbitro' : p.profile === 7 ? 'profissional' : null
-  if (kind) db.vinculos = [...db.vinculos, { id: c.uid('v'), personId: id, kind, institutionId: p.institutionId, coachId: p.coachId, category: p.category, start: now.slice(0, 10), status: 'pendente', history: [{ at: now, by: id, to: 'pendente' }], requestedAt: now }]
-  if (p.profile === 8 || p.profile === 9) db.representations = [...db.representations, { id: c.uid('r'), personId: id, institutionId: p.institutionId, role: 'Representante', powers: ['enviar_demandas'], start: now.slice(0, 10), status: 'pendente' }]
-  const docs: DocumentRec[] = [{ id: c.uid('doc'), ownerKind: 'pessoa', ownerId: id, type: 'Documento de identidade', status: 'pendente', required: true, versions: [] }]
-  if (p.profile === 3 || p.profile === 4) docs.push({ id: c.uid('doc'), ownerKind: 'pessoa', ownerId: id, type: 'Atestado médico de aptidão', status: 'pendente', required: true, restricted: true, versions: [] })
-  if (p.guardian) docs.push({ id: c.uid('doc'), ownerKind: 'pessoa', ownerId: id, type: 'Autorização do responsável', status: 'pendente', required: true, versions: [] })
-  db.documents = [...db.documents, ...docs]
-  const c2 = { ...c, userId: id }
-  notify(db, c2, staffOf(db, 's_reg'), { kind: 'cadastro', title: 'Novo cadastro aguardando análise', body: `${p.name} solicitou o perfil ${p.profile}.`, route: { name: 'pessoa', id } })
-  audit(db, c2, 'Criou conta e aceitou os termos (LGPD)', p.name, p.guardian ? `Responsável informado: ${clean(p.guardian.name, 120)} (${clean(p.guardian.relation, 30)})` : undefined)
-  return id
-}
-
-const CONTACT_FIELDS = ['phone', 'email', 'address', 'city'] as const
-function updatePerson(db: Db, c: ActionCtx, a: { id: string; patch: Record<string, string>; fieldsLabel: string }) {
-  const ctx = pctx(db, c)
-  need(a.id === c.userId || P.canReviewRegistrations(ctx), 'Você só pode alterar o próprio cadastro.')
-  // Atualização simples: só contato. Dados de identificação passam por demanda de correção.
-  const patch: Record<string, string> = {}
-  for (const k of CONTACT_FIELDS) if (a.patch[k] != null) patch[k] = clean(a.patch[k], 200)
-  if (patch.email && db.people.some((p) => p.id !== a.id && p.email.toLowerCase() === patch.email.toLowerCase())) throw new Invalid('Este e-mail já está em uso.')
-  db.people = db.people.map((p) => (p.id === a.id ? { ...p, ...patch } : p))
-  audit(db, c, 'Atualizou dados cadastrais', nameOf(db, a.id), clean(a.fieldsLabel, 100))
-}
-
-function setPersonStatus(db: Db, c: ActionCtx, a: { id: string; to: Situacao; reason?: string }) {
-  need(P.canReviewRegistrations(pctx(db, c)))
-  const target = must(db.people.find((p) => p.id === a.id), 'Cadastro')
-  if (a.to !== 'ativo' && !clean(a.reason)) throw new Invalid('Informe o motivo.')
-  db.people = db.people.map((p) => (p.id === a.id ? { ...p, status: a.to, statusHistory: [...p.statusHistory, { at: c.now, by: c.userId, from: p.status, to: a.to, reason: a.reason ? clean(a.reason, 500) : undefined }] } : p))
-  if (a.to === 'ativo') {
-    db.grants = db.grants.map((g) => (g.personId === a.id && (g.status === 'pendente' || g.status === 'complementacao') && g.profile !== 1 && g.profile !== 2 ? { ...g, status: 'ativo', history: [...g.history, { at: c.now, by: c.userId, to: 'ativo' }] } : g))
-    db.representations = db.representations.map((r) => (r.personId === a.id && r.status === 'pendente' ? { ...r, status: 'ativo', powers: defaultPowers(db, r.institutionId) } : r))
-  }
-  audit(db, c, `Alterou situação para ${a.to}`, target.name, a.reason)
-  notify(db, c, [a.id, ...guardiansOf(db, a.id)], { kind: 'cadastro', title: a.to === 'ativo' ? 'Cadastro aprovado' : a.to === 'complementacao' ? 'Seu cadastro precisa de complemento' : 'Situação cadastral alterada', body: a.reason ?? 'Abra para ver os detalhes.', route: { name: 'meu-cadastro' } })
-}
-
-function requestVinculo(db: Db, c: ActionCtx, v: { personId: string; kind: Vinculo['kind']; institutionId: string; coachId?: string; category?: string; transferFromId?: string }) {
-  const ctx = pctx(db, c)
-  need(v.personId === c.userId || P.isGuardianOf(ctx, v.personId) || P.canReviewRegistrations(ctx), 'Você só pode pedir vínculos para você ou para quem representa.')
-  must(db.institutions.find((i) => i.id === v.institutionId), 'Instituição')
-  if (v.transferFromId) need(db.vinculos.some((x) => x.id === v.transferFromId && x.personId === v.personId && x.status === 'ativo'), 'Vínculo de origem inválido.')
-  if (v.coachId) need(db.vinculos.some((x) => x.personId === v.coachId && x.kind === 'treinador' && x.institutionId === v.institutionId && x.status === 'ativo'), 'Treinador sem vínculo nesta instituição.')
-  db.vinculos = [...db.vinculos, { id: c.uid('v'), personId: v.personId, kind: v.kind, institutionId: v.institutionId, coachId: v.coachId, category: v.category ? clean(v.category, 60) : undefined, start: c.now.slice(0, 10), status: 'pendente', originVinculoId: v.transferFromId, history: [{ at: c.now, by: c.userId, to: 'pendente', reason: v.transferFromId ? 'Pedido de transferência' : 'Novo vínculo solicitado' }], requestedAt: c.now }]
-  audit(db, c, v.transferFromId ? 'Solicitou transferência de vínculo' : 'Solicitou vínculo', nameOf(db, v.personId), instShort(db, v.institutionId))
-  notify(db, c, staffOf(db, 's_reg'), { kind: 'cadastro', title: 'Vínculo aguardando análise', body: `${nameOf(db, v.personId)} → ${instShort(db, v.institutionId)}`, route: { name: 'pessoa', id: v.personId } })
-}
-
-export function canManageVinculo(ctx: P.Ctx, institutionId: string) {
-  if (P.canReviewRegistrations(ctx)) return true
-  const scope = P.scopeInstitutionIds(ctx)
-  return scope !== 'all' && scope.includes(institutionId) && ctx.db.representations.some((r) => r.personId === ctx.userId && r.status === 'ativo' && r.powers.includes('gerir_vinculos'))
-}
-
-function setVinculoStatus(db: Db, c: ActionCtx, a: { id: string; to: Situacao; reason?: string }) {
-  const v = must(db.vinculos.find((x) => x.id === a.id), 'Vínculo')
-  need(canManageVinculo(pctx(db, c), v.institutionId))
-  if (a.to !== 'ativo' && !clean(a.reason)) throw new Invalid('Informe o motivo.')
-  db.vinculos = db.vinculos.map((x) => {
-    if (x.id === a.id) return { ...x, status: a.to, end: a.to === 'inativo' ? c.now.slice(0, 10) : x.end, history: [...x.history, { at: c.now, by: c.userId, from: x.status, to: a.to, reason: a.reason }] }
-    // Transferência aprovada: encerra o vínculo de origem sem apagar o histórico.
-    if (a.to === 'ativo' && v.originVinculoId === x.id && x.status === 'ativo') return { ...x, status: 'inativo', end: c.now.slice(0, 10), history: [...x.history, { at: c.now, by: c.userId, from: x.status, to: 'inativo', reason: 'Transferência aprovada' }] }
-    return x
-  })
-  audit(db, c, `Vínculo ${a.to === 'ativo' ? 'aprovado' : a.to === 'inativo' ? 'encerrado' : a.to}`, nameOf(db, v.personId), a.reason)
-  const origin = db.vinculos.find((x) => x.id === v.originVinculoId)
-  const revokedCoach = a.to === 'inativo' ? v.coachId : a.to === 'ativo' && origin?.coachId !== v.coachId ? origin?.coachId : undefined
-  if (revokedCoach) audit(db, c, 'Acesso do treinador revogado', nameOf(db, revokedCoach), `Treinos de ${nameOf(db, v.personId)}; dados locais marcados para limpeza`)
-  notify(db, c, [v.personId], { kind: 'cadastro', title: 'Atualização de vínculo', body: `${instShort(db, v.institutionId)}: ${a.to}`, route: { name: 'vinculos' } })
-}
-
-function grantRole(db: Db, c: ActionCtx, a: { personId: string; profile: ProfileId; institutionId: string; sectorId?: string }) {
-  need(P.canGrantRoles(pctx(db, c)), 'Só a gestão concede funções.')
-  must(db.people.find((p) => p.id === a.personId), 'Pessoa')
-  db.grants = [...db.grants, { id: c.uid('g'), personId: a.personId, profile: a.profile, institutionId: a.institutionId, sectorId: a.sectorId, status: 'ativo', start: c.now.slice(0, 10), grantedBy: c.userId, history: [{ at: c.now, by: c.userId, to: 'ativo' }] }]
-  audit(db, c, 'Concedeu perfil', nameOf(db, a.personId), `Perfil ${a.profile}${a.sectorId ? ' · ' + db.sectors.find((s) => s.id === a.sectorId)?.name : ''}`)
-}
-
-function setGrantStatus(db: Db, c: ActionCtx, a: { grantId: string; to: Situacao; reason?: string }) {
-  need(P.canGrantRoles(pctx(db, c)), 'Só a gestão altera funções.')
-  const g = must(db.grants.find((x) => x.id === a.grantId), 'Função')
-  need(g.personId !== c.userId, 'Ninguém altera as próprias funções.')
-  db.grants = db.grants.map((x) => (x.id === a.grantId ? { ...x, status: a.to, end: a.to === 'inativo' ? c.now.slice(0, 10) : x.end, history: [...x.history, { at: c.now, by: c.userId, from: x.status, to: a.to, reason: a.reason }] } : x))
-  audit(db, c, a.to === 'inativo' ? 'Revogou perfil' : `Perfil ${a.to}`, nameOf(db, g.personId), `Perfil ${g.profile}${a.reason ? ' · ' + a.reason : ''}`)
-}
-
-function upsertDocument(db: Db, c: ActionCtx, d: { docId?: string; id?: string; ownerKind: DocumentRec['ownerKind']; ownerId: string; type: string; fileName: string; size: number; fileId?: string; validUntil?: string; restricted?: boolean; note?: string }) {
-  const ctx = pctx(db, c)
-  const existing = d.docId ? must(db.documents.find((x) => x.id === d.docId), 'Documento') : undefined
-  const ownerKind = existing?.ownerKind ?? d.ownerKind, ownerId = existing?.ownerId ?? d.ownerId
-  if (ownerKind === 'pessoa') need(ownerId === c.userId || P.isGuardianOf(ctx, ownerId) || P.canReviewRegistrations(ctx), 'Você só envia documentos seus ou de quem representa.')
-  else if (ownerKind === 'instituicao') need(P.isStaff(ctx) || P.representedInstitutions(db, c.userId).some((i) => i.id === ownerId), 'Só representantes enviam documentos da instituição.')
-  else need(P.isStaff(ctx))
-  if (!(d.size > 0 && d.size <= 10 * 1024 * 1024)) throw new Invalid('Arquivo vazio ou maior que 10 MB.')
-  const file = { fileName: clean(d.fileName, 160), size: d.size, at: c.now, by: c.userId, note: d.note ? clean(d.note, 200) : undefined, fileId: d.fileId }
-  let id = existing?.id ?? (d.id && !db.documents.some((x) => x.id === d.id) ? d.id : c.uid('doc'))
-  if (existing) {
-    const v = (existing.versions.at(-1)?.v ?? 0) + 1
-    db.documents = db.documents.map((x) => (x.id === existing.id ? { ...x, status: 'em_analise', validUntil: d.validUntil ?? x.validUntil, versions: [...x.versions, { v, ...file }], reviewNote: undefined } : x))
-  } else {
-    db.documents = [...db.documents, { id, ownerKind, ownerId, type: clean(d.type, 80), status: 'em_analise', validUntil: d.validUntil, restricted: d.restricted, versions: [{ v: 1, ...file }] }]
-  }
-  audit(db, c, 'Enviou documento', existing?.type ?? d.type, file.fileName)
-  notify(db, c, staffOf(db, 's_reg'), { kind: 'documento', title: 'Documento para análise', body: `${existing?.type ?? d.type} — ${ownerKind === 'pessoa' ? nameOf(db, ownerId) : instShort(db, ownerId)}`, route: ownerKind === 'pessoa' ? { name: 'pessoa', id: ownerId } : { name: 'instituicao', id: ownerId } })
-  return id
-}
-
-function reviewDocument(db: Db, c: ActionCtx, a: { docId: string; to: DocumentRec['status']; note?: string }) {
-  need(P.canReviewRegistrations(pctx(db, c)), 'Só o Registro analisa documentos.')
-  const d = must(db.documents.find((x) => x.id === a.docId), 'Documento')
-  if (a.to === 'rejeitado' && !clean(a.note)) throw new Invalid('Diga o que precisa ser corrigido.')
-  db.documents = db.documents.map((x) => (x.id === a.docId ? { ...x, status: a.to, reviewNote: a.note, reviewedBy: c.userId } : x))
-  audit(db, c, `Documento ${a.to === 'aprovado' ? 'aprovado' : 'rejeitado'}`, d.type, a.note)
-  const owners = d.ownerKind === 'pessoa' ? [d.ownerId, ...guardiansOf(db, d.ownerId)] : db.representations.filter((r) => r.institutionId === d.ownerId && r.status === 'ativo').map((r) => r.personId)
-  notify(db, c, owners, { kind: 'documento', title: a.to === 'aprovado' ? `${d.type} aprovado` : `${d.type} precisa ser reenviado`, body: a.note ?? 'Veja os detalhes no app.', route: d.ownerKind === 'pessoa' ? { name: 'documentos' } : { name: 'minha-instituicao' } })
-}
-
-function importBatch(db: Db, c: ActionCtx, a: { report: Omit<ImportReport, 'id' | 'at' | 'by'>; people: { name: string; birth: string; email: string; category?: string }[] }) {
-  const ctx = pctx(db, c)
-  need(P.canImport(ctx))
-  const scope = P.scopeInstitutionIds(ctx)
-  need(scope === 'all' || scope.includes(a.report.institutionId), 'Instituição fora do seu âmbito.')
-  if (a.people.length > 2000) throw new Invalid('Lote muito grande: divida em arquivos de até 2.000 linhas.')
-  const uf = db.institutions.find((x) => x.id === a.report.institutionId)?.uf ?? ''
-  a.people.forEach((np, i) => {
-    if (!clean(np.name) || !/^\d{4}-\d{2}-\d{2}$/.test(np.birth)) return
-    const id = c.uid('p')
-    // Importação nunca ativa funções privilegiadas nem representações: tudo entra pendente.
-    db.people = [...db.people, { id, name: clean(np.name, 120), birth: np.birth, email: clean(np.email, 160), phone: '', city: '', uf, cblpId: `CBLP-0${28300 + db.people.length + i}`, status: 'pendente', statusHistory: [{ at: c.now, by: c.userId, to: 'pendente', reason: 'Importação em lote' }], createdAt: c.now, avatarHue: (i * 47) % 360, bodyweightCategory: np.category }]
-    db.vinculos = [...db.vinculos, { id: c.uid('v'), personId: id, kind: 'atleta', institutionId: a.report.institutionId, category: np.category, start: c.now.slice(0, 10), status: 'pendente', history: [{ at: c.now, by: c.userId, to: 'pendente', reason: 'Importação em lote' }], requestedAt: c.now }]
-  })
-  db.imports = [{ ...a.report, fileName: clean(a.report.fileName, 160), id: c.uid('imp'), at: c.now, by: c.userId }, ...db.imports]
-  audit(db, c, 'Importou cadastros em lote', a.report.fileName, `${a.report.accepted} aceitos · ${a.report.rejected} rejeitados · ${a.report.review} em revisão`)
-  notify(db, c, staffOf(db, 's_reg'), { kind: 'cadastro', title: 'Lote importado para análise', body: `${a.report.accepted + a.report.review} cadastros de ${instShort(db, a.report.institutionId)}`, route: { name: 'cadastros' } })
-}
-
-function createInstitution(db: Db, c: ActionCtx, a: { id?: string; name: string; shortName: string; type: Institution['type']; cnpj?: string; uf: string; city: string; parentId?: string; email?: string; phone?: string; affiliationUntil?: string }) {
-  const ctx = pctx(db, c)
-  const gestor = P.has(ctx, 1) || P.canReviewRegistrations(ctx)
-  const scope = P.scopeInstitutionIds(ctx)
-  if (a.type === 'confederacao') throw new Forbidden('Já existe a confederação.')
-  if (a.type === 'federacao') need(gestor, 'Só a CBLP cadastra federações.')
-  else need(gestor || (P.has(ctx, 8) && !!a.parentId && scope !== 'all' && scope.includes(a.parentId)), 'Cadastre entidades só na sua federação.')
-  if (clean(a.name).length < 3 || clean(a.shortName).length < 2 || !/^[A-Z]{2}$/.test(a.uf)) throw new Invalid('Preencha nome, sigla e UF.')
-  if (a.cnpj && db.institutions.some((i) => i.cnpj && i.cnpj.replace(/\D/g, '') === a.cnpj!.replace(/\D/g, ''))) throw new Invalid('Já existe instituição com este CNPJ.')
-  const parentId = a.type === 'federacao' ? db.institutions.find((i) => i.type === 'confederacao')?.id : a.parentId
-  if (a.type !== 'federacao') need(db.institutions.some((i) => i.id === parentId && i.type === 'federacao'), 'Escolha a federação.')
-  const id = a.id && /^i_[a-z0-9]{6,}$/.test(a.id) && !db.institutions.some((i) => i.id === a.id) ? a.id : c.uid('i')
-  db.institutions = [...db.institutions, { id, name: clean(a.name, 160), shortName: clean(a.shortName, 40), type: a.type, cnpj: a.cnpj ? clean(a.cnpj, 20) : undefined, uf: a.uf, city: clean(a.city, 80), parentId, email: a.email ? clean(a.email, 160) : undefined, phone: a.phone ? clean(a.phone, 40) : undefined, status: gestor ? 'ativo' : 'pendente', affiliation: a.affiliationUntil ? { status: gestor ? 'ativo' : 'pendente', validUntil: a.affiliationUntil } : undefined }]
-  audit(db, c, 'Cadastrou instituição', clean(a.shortName, 40), `${a.type} · ${a.city}/${a.uf}`)
-  if (!gestor) notify(db, c, staffOf(db, 's_reg'), { kind: 'cadastro', title: 'Instituição aguardando análise', body: clean(a.name, 120), route: { name: 'instituicao', id } })
-  return id
-}
-
-function setInstitutionStatus(db: Db, c: ActionCtx, a: { id: string; to: Situacao; reason?: string; affiliationUntil?: string }) {
-  need(P.has(pctx(db, c), 1) || P.canReviewRegistrations(pctx(db, c)), 'Só a CBLP altera a situação de instituições.')
-  const inst = must(db.institutions.find((i) => i.id === a.id), 'Instituição')
-  if (a.to !== 'ativo' && !clean(a.reason)) throw new Invalid('Informe o motivo.')
-  db.institutions = db.institutions.map((i) => (i.id === a.id ? { ...i, status: a.to, affiliation: a.affiliationUntil ? { status: a.to, validUntil: a.affiliationUntil } : i.affiliation ? { ...i.affiliation, status: a.to } : undefined } : i))
-  audit(db, c, `Instituição ${a.to}`, inst.shortName, a.reason)
-}
-
-function invitePerson(db: Db, c: ActionCtx, a: { id?: string; name: string; email: string; profile: ProfileId; institutionId: string; sectorId?: string; role?: string }) {
-  const ctx = pctx(db, c)
-  need(P.has(ctx, 1) || P.canReviewRegistrations(ctx), 'Só a CBLP convida pessoas.')
-  if ((a.profile === 1 || a.profile === 2) && !P.has(ctx, 1)) throw new Forbidden('Só o gestor inclui pessoas na gestão ou na equipe interna.')
-  const email = clean(a.email, 160).toLowerCase()
-  if (!/^\S+@\S+\.\S+$/.test(email) || clean(a.name).split(' ').length < 2) throw new Invalid('Informe nome completo e e-mail.')
-  if (db.people.some((p) => p.email.toLowerCase() === email)) throw new Invalid('Já existe uma conta com este e-mail.')
-  must(db.institutions.find((i) => i.id === a.institutionId), 'Instituição')
-  if (a.profile === 2) must(db.sectors.find((s) => s.id === a.sectorId), 'Setor')
-  const id = a.id && /^p_[a-z0-9]{6,}$/.test(a.id) && !db.people.some((p) => p.id === a.id) ? a.id : c.uid('p')
-  const seq = 28100 + db.people.length
-  db.people = [...db.people, { id, name: clean(a.name, 120), birth: '', email, phone: '', city: '', uf: db.institutions.find((i) => i.id === a.institutionId)?.uf ?? '', cblpId: `CBLP-0${seq}`, status: 'ativo', statusHistory: [{ at: c.now, by: c.userId, to: 'ativo', reason: 'Convite da CBLP' }], createdAt: c.now, avatarHue: (seq * 47) % 360, mfaEnabled: [1, 2, 8, 9].includes(a.profile) }]
-  db.grants = [...db.grants, { id: c.uid('g'), personId: id, profile: a.profile, institutionId: a.institutionId, sectorId: a.profile === 2 ? a.sectorId : undefined, scope: a.profile === 1 || a.profile === 2 ? 'nacional' : undefined, status: 'ativo', start: c.now.slice(0, 10), grantedBy: c.userId, history: [{ at: c.now, by: c.userId, to: 'ativo', reason: 'Convite' }] }]
-  if (a.profile === 8 || a.profile === 9) db.representations = [...db.representations, { id: c.uid('r'), personId: id, institutionId: a.institutionId, role: clean(a.role ?? 'Representante', 60), powers: defaultPowers(db, a.institutionId), start: c.now.slice(0, 10), status: 'ativo' }]
-  audit(db, c, 'Convidou pessoa', clean(a.name, 120), `Perfil ${a.profile} · ${instShort(db, a.institutionId)}`)
-  return id
-}
-
 // ---------------- Fase 2: demandas ----------------
 
 export interface CreateDemandArgs { id?: string; flow: DemandFlow; type: string; subject: string; description: string; priority: Priority; recipients?: string[]; assigneeId?: string; sectorId?: string; attachment?: { fileName: string; size: number; fileId?: string } }
@@ -276,7 +47,7 @@ function nextProtocol(db: Db) {
 
 function createDemand(db: Db, c: ActionCtx, d: CreateDemandArgs) {
   const ctx = pctx(db, c)
-  need(c.userId && isActiveUser(db, c) || db.people.some((p) => p.id === c.userId && p.status === 'pendente' || p.id === c.userId && p.status === 'complementacao'), 'Entre com sua conta para abrir solicitações.')
+  need(isActiveUser(db, c), 'Entre com sua conta para abrir solicitações.')
   if (d.flow !== 'atendimento') need(P.isStaff(ctx), 'Só a equipe interna abre este tipo de demanda.')
   if (c.actingInstitutionId) need(P.representedInstitutions(db, c.userId).some((i) => i.id === c.actingInstitutionId), 'Você não representa esta instituição.')
   const t = must(db.demandTypes.find((x) => x.id === d.type), 'Tipo de demanda')
@@ -292,7 +63,8 @@ function createDemand(db: Db, c: ActionCtx, d: CreateDemandArgs) {
   const acting = c.actingInstitutionId
   const base: Demand = {
     id, protocol, flow: d.flow, authorId: c.userId, actingInstitutionId: acting, type: d.type, subject, description,
-    sectorId: d.sectorId ?? (d.flow === 'atendimento' ? undefined : t.sectorId), assigneeId: d.flow === 'interno' ? d.assigneeId : undefined, priority, dueAt,
+    // Todo requerimento chega à Secretaria, que encaminha ao setor competente.
+    sectorId: d.flow === 'atendimento' ? P.SETOR.secretaria : d.sectorId && db.sectors.some((s) => s.id === d.sectorId) ? d.sectorId : t.sectorId, assigneeId: d.flow === 'interno' ? d.assigneeId : undefined, priority, dueAt,
     status: d.flow === 'interno' && d.assigneeId ? 'atendimento' : d.flow === 'gestao' ? 'atendimento' : 'aberta', createdAt: c.now, updatedAt: c.now,
     events: [{ id: c.uid('e'), at: c.now, by: c.userId, kind: 'criada', text: acting ? `Solicitação registrada em nome de ${instShort(db, acting)}.` : recipients.length > 1 ? `Pedido enviado a ${recipients.length} destinatários.` : 'Solicitação registrada.', visibility: d.flow === 'interno' ? 'interna' : 'publica' }],
   }
@@ -303,7 +75,8 @@ function createDemand(db: Db, c: ActionCtx, d: CreateDemandArgs) {
     else recipients.forEach((r, i) => list.push({ ...base, id: `${id}_${i + 1}`, parentId: id, protocol: `${protocol}-${i + 1}`, recipientId: r, status: 'aguardando_complemento', events: [{ id: c.uid('e'), at: c.now, by: c.userId, kind: 'criada', text: 'Pedido recebido.', visibility: 'publica' }] }))
     recipients.forEach((r, i) => notify(db, c, [r, ...guardiansOf(db, r)], { kind: 'demanda', title: `Pedido da ${acting ? instShort(db, acting) : 'CBLP'}: ${subject}`, body: 'Responda pelo app até o prazo indicado.', route: { name: 'demanda', id: recipients.length === 1 ? id : `${id}_${i + 1}` } }))
   }
-  if (d.flow === 'atendimento') notify(db, c, staffOf(db, 's_atend'), { kind: 'demanda', title: 'Nova solicitação na fila', body: `${protocol} · ${subject}`, route: { name: 'demanda', id } })
+  if (d.flow === 'atendimento') notify(db, c, staffOf(db, P.SETOR.secretaria), { kind: 'demanda', title: 'Nova solicitação na fila', body: `${protocol} · ${subject}`, route: { name: 'demanda', id } })
+  if (d.flow === 'interno' && !d.assigneeId) notify(db, c, staffOf(db, base.sectorId), { kind: 'demanda', title: 'Nova tarefa para o setor', body: subject, route: { name: 'demanda', id } })
   if (d.flow === 'interno' && d.assigneeId) notify(db, c, [d.assigneeId], { kind: 'demanda', title: 'Atividade interna atribuída a você', body: subject, route: { name: 'demanda', id } })
   db.demands = [...list, ...db.demands]
   audit(db, c, 'Abriu demanda', protocol, subject)
@@ -331,9 +104,9 @@ function addDemandEvent(db: Db, c: ActionCtx, a: { id: string; kind: DemandEvent
 function changeDemandStatus(db: Db, c: ActionCtx, a: { id: string; to: DemandStatus; text: string; visibility?: DemandEvent['visibility'] }) {
   const ctx = pctx(db, c)
   const d = must(db.demands.find((x) => x.id === a.id), 'Demanda')
-  const staff = P.isStaff(ctx)
+  const staff = P.canWorkDemand(ctx, d)
   if (!staff) {
-    need(isParticipant(ctx, d))
+    need(isParticipant(ctx, d), 'Esta tarefa é de outro setor.')
     const closed = d.status === 'concluida' || d.status === 'cancelada'
     const ownCancel = a.to === 'cancelada' && !closed && d.authorId === c.userId && d.flow === 'atendimento'
     const answerComplement = d.status === 'aguardando_complemento' && a.to === 'atendimento'
@@ -355,19 +128,20 @@ function changeDemandStatus(db: Db, c: ActionCtx, a: { id: string; to: DemandSta
 }
 
 function assignDemand(db: Db, c: ActionCtx, a: { id: string; sectorId: string; assigneeId?: string; priority?: Priority }) {
-  need(P.isStaff(pctx(db, c)), 'Só a equipe interna faz triagem.')
   const d = must(db.demands.find((x) => x.id === a.id), 'Demanda')
+  need(P.canWorkDemand(pctx(db, c), d), 'Só a Secretaria e o setor da demanda encaminham.')
   const sector = must(db.sectors.find((s) => s.id === a.sectorId), 'Setor').name
   if (a.assigneeId) need(staffOf(db).includes(a.assigneeId) || db.grants.some((g) => g.personId === a.assigneeId && g.profile === 1 && g.status === 'ativo'), 'Responsável precisa ser da equipe interna.')
   const to: DemandStatus = a.assigneeId ? 'atendimento' : 'triagem'
   db.demands = db.demands.map((x) => (x.id === a.id ? { ...x, sectorId: a.sectorId, assigneeId: a.assigneeId, priority: a.priority ?? x.priority, status: x.status === 'aberta' || x.status === 'triagem' ? to : x.status, updatedAt: c.now, events: [...x.events, { id: c.uid('e'), at: c.now, by: c.userId, kind: 'atribuicao', text: `Setor ${sector}${a.assigneeId ? ', responsável ' + nameOf(db, a.assigneeId) : ''}.`, visibility: 'publica', from: x.status, to: x.status === 'aberta' || x.status === 'triagem' ? to : x.status }] } : x))
+  if (!a.assigneeId && a.sectorId !== d.sectorId) notify(db, c, staffOf(db, a.sectorId), { kind: 'demanda', title: 'Demanda encaminhada ao setor', body: `${d.protocol} · ${d.subject}`, route: { name: 'demanda', id: a.id } })
   if (a.assigneeId) notify(db, c, [a.assigneeId], { kind: 'demanda', title: 'Demanda atribuída a você', body: `${d.protocol} · ${d.subject}`, route: { name: 'demanda', id: a.id } })
   audit(db, c, 'Triagem e atribuição', d.protocol, `${sector}${a.assigneeId ? ' · ' + nameOf(db, a.assigneeId) : ''}`)
 }
 
 function forwardDemand(db: Db, c: ActionCtx, a: { id: string; toPersonId: string; text: string }) {
-  need(P.isStaff(pctx(db, c)), 'Só a equipe interna encaminha.')
   const d = must(db.demands.find((x) => x.id === a.id), 'Demanda')
+  need(P.canWorkDemand(pctx(db, c), d), 'Só a Secretaria e o setor da demanda encaminham.')
   need(db.grants.some((g) => g.personId === a.toPersonId && g.profile === 1 && g.status === 'ativo'), 'Encaminhe a um gestor.')
   db.demands = db.demands.map((x) => (x.id === a.id ? { ...x, status: 'aguardando_decisao', assigneeId: a.toPersonId, updatedAt: c.now, events: [...x.events, { id: c.uid('e'), at: c.now, by: c.userId, kind: 'encaminhamento', text: `Encaminhada a ${nameOf(db, a.toPersonId)} para decisão.`, visibility: 'publica', from: x.status, to: 'aguardando_decisao' }, ...(clean(a.text) ? [{ id: c.uid('e'), at: c.now, by: c.userId, kind: 'nota' as const, text: clean(a.text, 2000), visibility: 'interna' as const }] : [])] } : x))
   notify(db, c, [a.toPersonId], { kind: 'demanda', title: 'Decisão pendente', body: `${d.protocol} · ${d.subject}`, route: { name: 'demanda', id: a.id } })
@@ -507,7 +281,7 @@ function enroll(db: Db, c: ActionCtx, a: { courseId: string; personId: string })
   if (db.enrollments.some((e) => e.courseId === a.courseId && e.personId === a.personId && e.status !== 'cancelada')) return
   const status = course.enrollment === 'liberacao' && !staff ? 'solicitada' : 'ativa'
   db.enrollments = [...db.enrollments, { id: c.uid('en'), courseId: a.courseId, personId: a.personId, status, enrolledAt: c.now, enrolledBy: c.userId, completedLessonIds: [], attempts: [] }]
-  if (status === 'solicitada') notify(db, c, db.grants.filter((g) => g.status === 'ativo' && (g.profile === 1 || (g.profile === 2 && g.sectorId === 's_edu'))).map((g) => g.personId).concat(course.authorId), { kind: 'curso', title: 'Matrícula aguardando liberação', body: `${nameOf(db, a.personId)} · ${course.title}`, route: { name: 'gestao-cursos' } })
+  if (status === 'solicitada') notify(db, c, db.grants.filter((g) => g.status === 'ativo' && (g.profile === 1 || (g.profile === 2 && g.sectorId === P.SETOR.tecnico))).map((g) => g.personId).concat(course.authorId), { kind: 'curso', title: 'Matrícula aguardando liberação', body: `${nameOf(db, a.personId)} · ${course.title}`, route: { name: 'gestao-cursos' } })
   notify(db, c, [a.personId], { kind: 'curso', title: status === 'ativa' ? 'Você foi matriculado em um curso' : 'Matrícula solicitada', body: course.title, route: { name: 'curso', id: a.courseId } })
   audit(db, c, status === 'solicitada' ? 'Solicitou matrícula' : 'Matrícula realizada', course.title, nameOf(db, a.personId))
 }
@@ -584,7 +358,15 @@ function saveCourse(db: Db, c: ActionCtx, a: { course: Course }) {
 
 export const ACTIONS = {
   setActing, log, markRead, markAllRead,
-  signup, updatePerson, setPersonStatus, createInstitution, setInstitutionStatus, invitePerson, requestVinculo, setVinculoStatus, grantRole, setGrantStatus, upsertDocument, reviewDocument, importBatch,
+  signup: Cadastro.signup, updatePerson: Cadastro.updatePerson, updateGrantData: Cadastro.updateGrantData, updateInstitution: Cadastro.updateInstitution,
+  openReview: Cadastro.openReview, checkItem: Cadastro.checkItem, setReviewStatus: Cadastro.setReviewStatus, resubmit: Cadastro.resubmit,
+  createInstitution: Cadastro.createInstitution, confirmInstitution: Cadastro.confirmInstitution, renewAffiliation: Cadastro.renewAffiliation, invitePerson: Cadastro.invitePerson,
+  requestVinculo: Cadastro.requestVinculo, setVinculoStatus: Cadastro.setVinculoStatus, proposeLink: Cadastro.proposeLink, answerLink: Cadastro.answerLink, reportWeight: Cadastro.reportWeight,
+  grantRole: Cadastro.grantRole, setGrantStatus: Cadastro.setGrantStatus, addCargo: Cadastro.addCargo,
+  upsertDocument: Cadastro.upsertDocument, reviewDocument: Cadastro.reviewDocument, logDocAccess: Cadastro.logDocAccess, importBatch: Cadastro.importBatch,
+  acceptTerms: Cadastro.acceptTerms, revokeConsent: Cadastro.revokeConsent,
+  requestSuspension: Operacao.requestSuspension, sendMessage: Operacao.sendMessage, readThread: Operacao.readThread, addAttendance: Operacao.addAttendance,
+  saveCompetition: Operacao.saveCompetition, enterCompetition: Operacao.enterCompetition, answerEntry: Operacao.answerEntry, callAthlete: Operacao.callAthlete, recordResult: Operacao.recordResult, setReferee: Operacao.setReferee, registerActing: Operacao.registerActing,
   createDemand, addDemandEvent, changeDemandStatus, assignDemand, forwardDemand, markDemandRead, sendAnnouncement, readAnnouncement,
   savePlan, publishPlan, updateSession, registerExecution, addFeedback, addVideo, retryVideo, syncOffline,
   enroll, approveEnrollment, completeLesson, openLesson, submitQuiz, setCertificateStatus, saveCourse,

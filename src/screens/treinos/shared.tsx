@@ -135,7 +135,7 @@ export function ItemsEditor({ db, items, onChange, idPrefix }: { db: Db; items: 
           <div className="mt-2.5 grid grid-cols-4 gap-2">
             {([['sets', 'Séries'], ['reps', 'Reps'], ['load', 'Carga'], ['rest', 'Descanso']] as const).map(([k, l]) => (
               <label key={k} className="flex min-w-0 flex-col gap-1">
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">{l}</span>
+                <span className="text-[12px] font-semibold text-muted">{l}</span>
                 <input id={`${idPrefix}-${it.id}-${k}`} inputMode={k === 'sets' ? 'numeric' : 'text'} value={String(it[k])}
                   onChange={(e) => upd(it.id, { [k]: k === 'sets' ? Math.max(1, Number(e.target.value.replace(/\D/g, '')) || 1) : e.target.value } as Partial<PlanItem>)}
                   className="h-10 w-full min-w-0 rounded-lg border border-line bg-surface px-2 text-[14px] tnum focus:border-primary focus:outline-none" />
@@ -166,7 +166,7 @@ export function Stepper({ value, onChange, min = 0, max = 20, label }: { value: 
 /** Planejado x executado (barras) e PSE (linha), últimas sessões. */
 export function AdherenceChart({ data }: { data: { label: string; planned: number; done: number; pse?: number }[] }) {
   if (!data.length) return <p className="text-[13.5px] text-muted">Ainda não há sessões passadas para comparar.</p>
-  const W = 340, H = 190, L = 26, R = 28, T = 12, B = 28
+  const W = 340, H = 190, L = 26, R = 28, T = 20, B = 28
   const iw = W - L - R, ih = H - T - B
   const max = Math.max(1, ...data.map((d) => d.planned))
   const bw = iw / data.length
@@ -183,8 +183,8 @@ export function AdherenceChart({ data }: { data: { label: string; planned: numbe
             <text x={L - 6} y={y(t) + 3.5} textAnchor="end" fontSize="10" fill="var(--muted)">{t}</text>
           </g>
         ))}
-        {[0, 5, 10].map((t) => <text key={t} x={W - R + 6} y={yp(t) + 3.5} fontSize="10" fill="var(--gold)">{t}</text>)}
-        <text x={W - 2} y={T - 2} textAnchor="end" fontSize="9.5" fill="var(--muted)">PSE</text>
+        {[0, 5, 10].map((t) => <text key={t} x={W - R + 6} y={yp(t) + 3.5} fontSize="10" fill="var(--warn)">{t}</text>)}
+        <text x={W - 2} y={9} textAnchor="end" fontSize="9.5" fill="var(--muted)">PSE</text>
         {data.map((d, i) => {
           const x = L + bw * i
           const w = Math.min(26, bw * 0.62)

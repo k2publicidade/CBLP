@@ -1,94 +1,102 @@
-# Publicar o App CBLP
+# Publicar o App CBLP (Vercel + Supabase)
 
-O app é uma única imagem Docker (PWA + API) mais um banco Postgres e um disco para arquivos.
-Há dois ambientes, como pede o briefing: **homologação** (testes, pode ter dados de demonstração) e **produção** (dados reais).
+O app roda na **Vercel** (telas + API como função, região São Paulo `gru1`) com banco Postgres e arquivos no **Supabase**
+(região São Paulo `sa-east-1`). Há dois ambientes, como pede o briefing, cada um com seu projeto na Vercel e no Supabase:
 
-## Opção recomendada: Render (render.com)
-
-O arquivo `render.yaml` já descreve os dois ambientes, cada um com banco Postgres 16 e disco.
-
-1. Suba o repositório para o GitHub da CBLP (privado).
-2. Na Render: **New → Blueprint** → escolha o repositório. Ela cria `cblp-producao`, `cblp-homologacao` e os dois bancos.
-3. Preencha as variáveis marcadas como pendentes (veja a tabela abaixo) nos dois serviços.
-4. Em **cblp-producao → Settings → Custom Domain**, adicione `app.cblp.org.br` e crie no DNS o registro CNAME indicado.
-   O certificado HTTPS é emitido automaticamente.
-5. Abra `https://app.cblp.org.br`, entre com o `ADMIN_EMAIL`: o código chega no e-mail. Esse é o primeiro gestor.
-6. Como gestor: **Gestão → Instituições → Nova instituição** para cadastrar as federações; **Gestão → Cadastros → Convidar pessoa**
-   para a equipe interna (perfil 2, com setor). Federações cadastram as próprias entidades.
-
-Homologação recebe cada envio para o GitHub automaticamente; produção só publica quando alguém clica em **Manual Deploy**
-(depois de conferir em homologação).
-
-### Custo estimado (referência, cobrado pela Render em nome da CBLP)
-
-| Item | Plano | Valor aproximado |
+| Ambiente | Para quê | Dados |
 |---|---|---|
-| Serviço de produção | Starter | US$ 7/mês |
-| Banco de produção | Basic 256 MB (com backup diário) | US$ 6/mês |
-| Disco de produção | 10 GB | US$ 2,50/mês |
-| Homologação | Starter + banco gratuito | US$ 7/mês |
+| **Homologação** | Testes e apresentação ao cliente | Fictícios (`DEMO_DATA=true`), código de acesso aparece na tela (`SHOW_CODES=true`) |
+| **Produção** | Uso real | Começa vazio, só com o primeiro gestor (`ADMIN_EMAIL`) |
 
-Confirme os valores atuais no site da Render antes de contratar.
+Tempo estimado: 20 minutos por ambiente. Nada precisa ser instalado no computador.
 
-## Variáveis de ambiente
+## 1. Supabase (banco e arquivos)
 
-| Variável | Obrigatória | Descrição |
-|---|---|---|
-| `DATABASE_URL` | sim | Conexão Postgres (a Render preenche) |
-| `SESSION_SECRET` | sim | Segredo das sessões (a Render gera) |
-| `PUBLIC_URL` | sim | Endereço público, ex. `https://app.cblp.org.br` |
-| `ADMIN_EMAIL`, `ADMIN_NAME` | sim (produção) | Primeiro gestor, criado quando o banco está vazio |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | sim | Envio dos códigos de acesso por e-mail |
-| `APP_ENV` | sim | `producao` ou `homologacao` |
-| `DEMO_DATA` | não | `true` só em homologação |
-| `UPLOAD_DIR` | não | Pasta dos arquivos (padrão `/data/uploads`, no disco persistente) |
-| `ALLOWED_ORIGINS` | não | Outros domínios autorizados a usar a API |
+1. Em [supabase.com](https://supabase.com) → **New project**. Nome `cblp-homologacao` (depois repita com `cblp-producao`),
+   região **South America (São Paulo)**, senha do banco forte (guarde num cofre de senhas).
+2. Nada mais: na primeira requisição o app cria as tabelas, liga o RLS e cria o bucket privado `arquivos` sozinho.
+   (Quem preferir a CLI do Supabase pode aplicar `supabase/migrations/` com `supabase db push`; o resultado é o mesmo.)
 
-Modelo completo em `.env.example`.
+## 2. Vercel (hospedagem)
+
+1. Em [vercel.com](https://vercel.com) → **Add New → Project** → importe o repositório `k2publicidade/CBLP`.
+   Nome do projeto: `cblp-homologacao` (depois `cblp-producao`). Não mude nada em Build: o `vercel.json` já define tudo.
+2. Antes de clicar em Deploy, abra **Environment Variables** e cadastre (ambiente *Production* do projeto):
+
+| Variável | Homologação | Produção | Onde pegar |
+|---|---|---|---|
+| `DATABASE_URL` | sim | sim | Supabase → **Connect** → *Transaction pooler* (porta **6543**), com a senha do banco no lugar de `[YOUR-PASSWORD]` |
+| `SUPABASE_URL` | sim | sim | Supabase → **Project Settings → API** → Project URL (`https://xxxx.supabase.co`) |
+| `SUPABASE_SERVICE_ROLE_KEY` | sim | sim | Supabase → **Project Settings → API Keys** → `service_role` (secreta: só na Vercel, nunca no código) |
+| `SESSION_SECRET` | sim | sim | Gere em [generate-secret.vercel.app/64](https://generate-secret.vercel.app/64) (um diferente por ambiente) |
+| `APP_ENV` | `homologacao` | `producao` | — |
+| `DEMO_DATA` | `true` | não cadastrar | — |
+| `SHOW_CODES` | `true` | não cadastrar (é ignorada em produção) | — |
+| `ADMIN_EMAIL`, `ADMIN_NAME` | opcional | **sim** | Primeiro gestor, criado quando o banco está vazio |
+| `PUBLIC_URL` | opcional | sim, com o domínio | ex. `https://app.cblp.org.br`. Sem ela, vale o endereço `*.vercel.app` do projeto |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | opcional | **sim** | Serviço de e-mail (veja abaixo) |
+
+   Atalho: em vez de `DATABASE_URL`, `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY`, dá para usar a aba **Storage → Supabase**
+   da Vercel, que cria e liga o projeto Supabase e preenche `POSTGRES_URL`, `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY`.
+   O app aceita `POSTGRES_URL` no lugar de `DATABASE_URL`. Escolha a região São Paulo.
+   Sem nenhuma dessas variáveis o projeto publica a **demonstração** (dados de exemplo no navegador, sem banco). Depois de
+   cadastrá-las, use **Deployments → ⋯ → Redeploy** para ligar o sistema ao banco. Se faltar alguma, `/api/health` diz qual.
+3. **Deploy.** Ao terminar, abra `https://<projeto>.vercel.app/api/health`. Deve responder
+   `{"ok":true,"storage":"postgres","files":"supabase",...}`.
+4. Homologação: abra o endereço do projeto e toque numa das contas de demonstração, ou entre com o e-mail de uma delas
+   (o código aparece na própria tela).
+5. Produção: **Settings → Domains** → `app.cblp.org.br` e crie no DNS o registro indicado (CNAME). HTTPS é automático.
+   Entre com o `ADMIN_EMAIL`: o código chega no e-mail. Como gestor, cadastre as federações em **Gestão → Instituições**
+   e convide a equipe interna em **Gestão → Cadastros → Convidar pessoa**.
+
+A Vercel só publica envios cujo autor ela reconhece no GitHub. Junte as mudanças ao `main` pelo botão **Merge** do GitHub,
+com a conta `k2publicidade`: assim a publicação sai sozinha. Os envios do branch de trabalho aparecem como bloqueados na Vercel, e isso é esperado.
+
+Cada envio para o branch `main` publica nos dois projetos. Para publicar produção só manualmente, em
+`cblp-producao` → **Settings → Git** → desligue o deploy automático e use **Deployments → Redeploy** depois de conferir
+a homologação.
+
+## Planos e custos (confirme os valores atuais nos sites)
+
+| Serviço | Plano | Por quê | Referência |
+|---|---|---|---|
+| Vercel produção | **Pro** | O plano Hobby (grátis) é só para uso pessoal e não comercial | US$ 20/mês por membro |
+| Supabase produção | **Pro** | Backup diário automático, sem pausa por inatividade | US$ 25/mês |
+| Homologação | Hobby / Free | Só testes | grátis (o Supabase Free pausa após 7 dias sem uso: basta reativar no painel) |
 
 ## E-mail (códigos de acesso)
 
-Qualquer serviço SMTP serve. Sugestões: **Amazon SES** (mais barato em volume), **Resend** ou **Brevo** (configuração simples)
-ou o **Google Workspace** da CBLP. É preciso validar o domínio `cblp.org.br` no serviço (registros SPF e DKIM no DNS) para
-os e-mails não caírem no spam. Sem SMTP o servidor sobe, mas avisa no log e os códigos só aparecem no log.
-
-## Outro servidor (VPS, Azure, AWS, Google Cloud)
-
-```bash
-docker build -t cblp-app .
-```
-
-```bash
-docker run -d --name cblp -p 8787:8787 --env-file .env -v cblp-dados:/data cblp-app
-```
-
-Coloque um proxy HTTPS na frente (Caddy, Nginx ou o balanceador do provedor) e use um Postgres gerenciado.
+Qualquer SMTP serve: **Resend** (mais simples com a Vercel), **Amazon SES**, **Brevo** ou o **Google Workspace** da CBLP.
+Valide o domínio `cblp.org.br` no serviço (registros SPF e DKIM no DNS) para os e-mails não caírem no spam.
+Sem SMTP o app funciona, mas em produção ninguém recebe o código de acesso.
 
 ## Backups
 
-- **Automático:** o Postgres da Render (planos pagos) faz backup diário com restauração em um clique.
-- **Cópia isolada:** `scripts/backup.sh` gera `pg_dump` + arquivos enviados + soma de verificação. Rode diariamente
-  (cron da Render ou de outro servidor) e copie a pasta para um armazenamento separado (S3, Backblaze, Google Drive).
-- **Restauração verificada:** `scripts/verificar-restauracao.sh` restaura o último backup num banco temporário,
-  confere as coleções e apaga o temporário. Rode uma vez por mês e registre o resultado.
+- **Supabase Pro:** backup diário automático do banco, com restauração pelo painel.
+- **Cópia isolada (GitHub Actions):** o fluxo `.github/workflows/backup.yml` roda todo dia às 03:17 (Brasília): copia o banco
+  e os arquivos do Storage, **restaura a cópia num Postgres limpo para provar que funciona**, criptografa (AES-256) e guarda
+  por 30 dias nos artefatos do GitHub. Para ligar, cadastre em GitHub → **Settings → Secrets and variables → Actions**:
+  - `SUPABASE_DB_URL`: conexão do projeto de produção em modo **Session pooler** (porta 5432);
+  - `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` de produção;
+  - `BACKUP_PASSPHRASE`: senha longa da criptografia. **Guarde fora do GitHub**: sem ela o backup não abre.
+  Para abrir um backup: `gpg -d cblp-backup-AAAAMMDD-HHMM.tar.gpg | tar -x`.
 
 ## Monitoramento
 
-- `GET /api/health` responde `{"ok": true, "storage": "postgres", ...}`. A Render reinicia o serviço se falhar.
-- Recomendado: um monitor externo gratuito (UptimeRobot, Better Stack) apontando para `/api/health`, com alerta por e-mail.
+- `GET /api/health` responde se o banco está acessível.
+- Recomendado: monitor externo gratuito (UptimeRobot, Better Stack) apontando para `/api/health`, com alerta por e-mail.
+- Erros da API aparecem em Vercel → projeto → **Logs**.
 
-## Atualizar o app
+## Segurança
 
-1. Envie as mudanças para o GitHub; o CI roda todos os testes.
-2. Homologação publica sozinha. Confira lá.
-3. Em produção, **Manual Deploy**. O service worker troca de versão sozinho; quem estiver com o app aberto recebe a versão nova
-   na próxima abertura.
+- O banco do Supabase só é acessado pelo servidor do app. As tabelas têm RLS ligado sem nenhuma política e as permissões dos
+  papéis públicos (`anon`, `authenticated`) foram retiradas: a chave pública do Supabase não lê nada.
+- Os arquivos ficam num bucket **privado**. O envio vai direto do aparelho ao Supabase por URL assinada de uso único;
+  o download passa pela checagem de permissão do app e recebe um link válido por 2 minutos.
+- A `SUPABASE_SERVICE_ROLE_KEY` e a `SESSION_SECRET` só existem nas variáveis da Vercel.
 
-## Limites desta versão
+## Outra hospedagem (alternativa)
 
-- **Uma instância do servidor:** o banco é mantido em memória e gravado a cada alteração. Atende com folga milhares de usuários
-  (o volume previsto da CBLP). Para várias instâncias em paralelo, o próximo passo é mover as consultas para SQL por coleção.
-- **Arquivos em disco:** os arquivos enviados ficam no disco do servidor e entram no backup pelo `scripts/backup.sh`.
-  Para grande volume de vídeos, migrar para armazenamento de objetos (S3/R2).
-- **Notificações push no celular:** o service worker já mostra notificações. Falta configurar as chaves VAPID e o envio
-  pelo servidor, o que depende da decisão da CBLP sobre o serviço de notificações.
+O mesmo código também roda como servidor Node comum (`Dockerfile`, `render.yaml`): `npm run build:app && npm run build:server`
+e `node server-dist/index.mjs`, com `DATABASE_URL` de qualquer Postgres. Sem as variáveis do Supabase, os arquivos ficam
+em disco (`UPLOAD_DIR`).

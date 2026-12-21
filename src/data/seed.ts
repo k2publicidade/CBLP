@@ -2,6 +2,7 @@ import type {
   Announcement, AuditEntry, Certificate, Course, Demand, DemandType, DocumentRec, Enrollment, Exercise, Execution,
   Guardianship, Institution, Notification, Person, Plan, Representation, RoleGrant, Sector, Session, Vinculo, ImportReport,
 } from './types'
+import { DOC } from './campos'
 import { rel, relDate } from './util'
 
 // Dados de demonstração. Todos os nomes são fictícios.
@@ -9,25 +10,25 @@ import { rel, relDate } from './util'
 const sc = (to: Person['status'], by = 'p_rafael', days = -200, reason?: string) => ({ at: rel(days), by, to, reason })
 
 export const seedPeople: Person[] = [
-  { id: 'p_marcos', name: 'Marcos Vianna', birth: '1974-03-12', email: 'marcos.vianna@cblp.org.br', phone: '(21) 99812-4410', city: 'Rio de Janeiro', uf: 'RJ', cpf: '312.456.789-10', cblpId: 'CBLP-000014', status: 'ativo', statusHistory: [sc('ativo', 'p_marcos', -900)], createdAt: rel(-900), lgpdConsentAt: rel(-900), avatarHue: 215, mfaEnabled: true, gender: 'M' },
-  { id: 'p_juliana', name: 'Juliana Prado', birth: '1989-07-02', email: 'juliana.prado@cblp.org.br', phone: '(21) 98744-1022', city: 'Rio de Janeiro', uf: 'RJ', cpf: '128.334.556-21', cblpId: 'CBLP-000087', status: 'ativo', statusHistory: [sc('ativo', 'p_marcos', -600)], createdAt: rel(-600), lgpdConsentAt: rel(-600), avatarHue: 330, mfaEnabled: true, gender: 'F' },
-  { id: 'p_rafael', name: 'Rafael Nogueira', birth: '1992-11-19', email: 'rafael.nogueira@cblp.org.br', phone: '(21) 99120-7781', city: 'Niterói', uf: 'RJ', cpf: '221.908.443-07', cblpId: 'CBLP-000102', status: 'ativo', statusHistory: [sc('ativo', 'p_marcos', -500)], createdAt: rel(-500), lgpdConsentAt: rel(-500), avatarHue: 170, mfaEnabled: true, gender: 'M' },
+  { id: 'p_marcos', name: 'Marcos Vianna', birth: '1974-03-12', email: 'marcos.vianna@cblp.org.br', phone: '(21) 99812-4410', city: 'Rio de Janeiro', uf: 'RJ', cblpId: 'CBLP-000014', status: 'ativo', statusHistory: [sc('ativo', 'p_marcos', -900)], createdAt: rel(-900), lgpdConsentAt: rel(-900), avatarHue: 215, mfaEnabled: true, gender: 'M' },
+  { id: 'p_juliana', name: 'Juliana Prado', birth: '1989-07-02', email: 'juliana.prado@cblp.org.br', phone: '(21) 98744-1022', city: 'Rio de Janeiro', uf: 'RJ', cblpId: 'CBLP-000087', status: 'ativo', statusHistory: [sc('ativo', 'p_marcos', -600)], createdAt: rel(-600), lgpdConsentAt: rel(-600), avatarHue: 330, mfaEnabled: true, gender: 'F' },
+  { id: 'p_rafael', name: 'Rafael Nogueira', birth: '1992-11-19', email: 'rafael.nogueira@cblp.org.br', phone: '(21) 99120-7781', city: 'Niterói', uf: 'RJ', cblpId: 'CBLP-000102', status: 'ativo', statusHistory: [sc('ativo', 'p_marcos', -500)], createdAt: rel(-500), lgpdConsentAt: rel(-500), avatarHue: 170, mfaEnabled: true, gender: 'M' },
   { id: 'p_helena', name: 'Helena Duarte', birth: '1985-01-30', email: 'helena.duarte@cblp.org.br', phone: '(21) 99001-3344', city: 'Rio de Janeiro', uf: 'RJ', cblpId: 'CBLP-000110', status: 'ativo', statusHistory: [sc('ativo', 'p_marcos', -420)], createdAt: rel(-420), lgpdConsentAt: rel(-420), avatarHue: 20, mfaEnabled: true, gender: 'F' },
-  { id: 'p_ana', name: 'Ana Beatriz Costa', birth: '2001-05-14', email: 'anabeatriz.costa@email.com', phone: '(21) 98231-5590', city: 'Niterói', uf: 'RJ', cpf: '145.778.902-33', address: 'Rua Gavião Peixoto, 120 — Icaraí, Niterói/RJ — 24230-101', cblpId: 'CBLP-024318', status: 'ativo', statusHistory: [sc('pendente', 'p_ana', -720), sc('ativo', 'p_rafael', -716)], createdAt: rel(-720), lgpdConsentAt: rel(-720), avatarHue: 280, bodyweightCategory: '59 kg', ageCategory: 'Sênior', gender: 'F' },
-  { id: 'p_lucas', name: 'Lucas Ferreira Alves', birth: '2006-09-08', email: 'lucas.alves@email.com', phone: '(21) 97412-8830', city: 'São Gonçalo', uf: 'RJ', cblpId: 'CBLP-025901', status: 'ativo', statusHistory: [sc('ativo', 'p_rafael', -300)], createdAt: rel(-302), lgpdConsentAt: rel(-302), avatarHue: 140, bodyweightCategory: '73 kg', ageCategory: 'Júnior', gender: 'M' },
-  { id: 'p_pedro', name: 'Pedro Henrique Lima', birth: '2011-02-21', email: 'pedro.lima@email.com', phone: '(21) 97001-2299', city: 'Niterói', uf: 'RJ', cblpId: 'CBLP-027744', status: 'ativo', statusHistory: [sc('pendente', 'p_claudia', -120), sc('complementacao', 'p_rafael', -118, 'Falta autorização do responsável'), sc('ativo', 'p_rafael', -110)], createdAt: rel(-120), lgpdConsentAt: rel(-120), avatarHue: 30, bodyweightCategory: '55 kg', ageCategory: 'Sub-15', gender: 'M' },
+  { id: 'p_ana', name: 'Ana Beatriz Costa', birth: '2001-05-14', email: 'anabeatriz.costa@email.com', phone: '(21) 98231-5590', city: 'Niterói', uf: 'RJ', address: 'Rua Gavião Peixoto, 120 — Icaraí', cblpId: 'CBLP-024318', status: 'ativo', statusHistory: [sc('pendente', 'p_ana', -720), sc('ativo', 'p_rafael', -716)], createdAt: rel(-720), lgpdConsentAt: rel(-720), avatarHue: 280, bodyweightCategory: '61 kg', gender: 'F' },
+  { id: 'p_lucas', name: 'Lucas Ferreira Alves', birth: '2006-09-08', email: 'lucas.alves@email.com', phone: '(21) 97412-8830', city: 'São Gonçalo', uf: 'RJ', cblpId: 'CBLP-025901', status: 'ativo', statusHistory: [sc('ativo', 'p_rafael', -300)], createdAt: rel(-302), lgpdConsentAt: rel(-302), avatarHue: 140, bodyweightCategory: '75 kg', gender: 'M' },
+  { id: 'p_pedro', name: 'Pedro Henrique Lima', birth: '2011-02-21', email: 'pedro.lima@email.com', phone: '(21) 97001-2299', city: 'Niterói', uf: 'RJ', cblpId: 'CBLP-027744', status: 'ativo', statusHistory: [sc('pendente', 'p_claudia', -120), sc('complementacao', 'p_rafael', -118, 'Falta o documento do responsável'), sc('ativo', 'p_rafael', -110)], createdAt: rel(-120), lgpdConsentAt: rel(-120), avatarHue: 30, gender: 'M' },
   { id: 'p_claudia', name: 'Cláudia Lima', birth: '1980-06-10', email: 'claudia.lima@email.com', phone: '(21) 99332-1100', city: 'Niterói', uf: 'RJ', cblpId: 'CBLP-027745', status: 'ativo', statusHistory: [sc('ativo', 'p_rafael', -118)], createdAt: rel(-120), lgpdConsentAt: rel(-120), avatarHue: 350, gender: 'F' },
-  { id: 'p_carlos', name: 'Carlos Menezes', birth: '1983-10-04', email: 'carlos.menezes@email.com', phone: '(21) 98822-6611', city: 'Niterói', uf: 'RJ', cpf: '087.221.554-90', cblpId: 'CBLP-008812', status: 'ativo', statusHistory: [sc('ativo', 'p_rafael', -1500)], createdAt: rel(-1500), lgpdConsentAt: rel(-1500), avatarHue: 200, refereeLevel: 'Estadual', professionalRegistry: 'CREF 012345-G/RJ', gender: 'M' },
+  { id: 'p_carlos', name: 'Carlos Menezes', birth: '1983-10-04', email: 'carlos.menezes@email.com', phone: '(21) 98822-6611', city: 'Niterói', uf: 'RJ', cblpId: 'CBLP-008812', status: 'ativo', statusHistory: [sc('ativo', 'p_rafael', -1500)], createdAt: rel(-1500), lgpdConsentAt: rel(-1500), avatarHue: 200, refereeLevel: 'Estadual', professionalRegistry: 'CREF 012345-G/RJ', gender: 'M' },
   { id: 'p_diego', name: 'Diego Saraiva', birth: '1987-04-17', email: 'diego.saraiva@email.com', phone: '(11) 98123-4567', city: 'Campinas', uf: 'SP', cblpId: 'CBLP-011230', status: 'ativo', statusHistory: [sc('ativo', 'p_rafael', -800)], createdAt: rel(-800), lgpdConsentAt: rel(-800), avatarHue: 100, professionalRegistry: 'CREF 098765-G/SP', gender: 'M' },
   { id: 'p_fernanda', name: 'Fernanda Ribeiro', birth: '1990-12-01', email: 'fernanda.ribeiro@email.com', phone: '(31) 99456-7788', city: 'Belo Horizonte', uf: 'MG', cblpId: 'CBLP-015507', status: 'ativo', statusHistory: [sc('ativo', 'p_rafael', -650)], createdAt: rel(-650), lgpdConsentAt: rel(-650), avatarHue: 10, refereeLevel: 'Nacional', gender: 'F' },
   { id: 'p_luiza', name: 'Dra. Luiza Andrade', birth: '1986-08-25', email: 'luiza.nutri@email.com', phone: '(21) 99765-4321', city: 'Rio de Janeiro', uf: 'RJ', cblpId: 'CBLP-019920', status: 'ativo', statusHistory: [sc('ativo', 'p_rafael', -400)], createdAt: rel(-400), lgpdConsentAt: rel(-400), avatarHue: 160, specialty: 'Nutricionista esportiva', professionalRegistry: 'CRN-4 12345', gender: 'F' },
   { id: 'p_roberto', name: 'Roberto Sales', birth: '1968-02-14', email: 'presidencia@flperj.org.br', phone: '(21) 3322-1010', city: 'Rio de Janeiro', uf: 'RJ', cblpId: 'CBLP-002201', status: 'ativo', statusHistory: [sc('ativo', 'p_marcos', -1100)], createdAt: rel(-1100), lgpdConsentAt: rel(-1100), avatarHue: 225, mfaEnabled: true, gender: 'M' },
   { id: 'p_tatiane', name: 'Tatiane Moura', birth: '1984-09-09', email: 'secretaria@forcacarioca.com.br', phone: '(21) 2611-9090', city: 'Niterói', uf: 'RJ', cblpId: 'CBLP-006650', status: 'ativo', statusHistory: [sc('ativo', 'p_rafael', -1000)], createdAt: rel(-1000), lgpdConsentAt: rel(-1000), avatarHue: 300, mfaEnabled: true, gender: 'F' },
-  { id: 'p_mariana', name: 'Mariana Okada', birth: '1999-03-03', email: 'mariana.okada@email.com', phone: '(11) 97777-1212', city: 'São Paulo', uf: 'SP', cblpId: 'CBLP-021145', status: 'ativo', statusHistory: [sc('ativo', 'p_rafael', -900)], createdAt: rel(-900), lgpdConsentAt: rel(-900), avatarHue: 260, bodyweightCategory: '64 kg', ageCategory: 'Sênior', gender: 'F' },
-  { id: 'p_bruno', name: 'Bruno Tavares', birth: '1997-07-27', email: 'bruno.tavares@email.com', phone: '(21) 98000-4545', city: 'Rio de Janeiro', uf: 'RJ', cblpId: 'CBLP-017733', status: 'ativo', statusHistory: [sc('ativo', 'p_rafael', -1300)], createdAt: rel(-1300), lgpdConsentAt: rel(-1300), avatarHue: 50, bodyweightCategory: '89 kg', ageCategory: 'Sênior', gender: 'M' },
-  { id: 'p_camila', name: 'Camila de Souza Reis', birth: '2004-04-11', email: 'camila.reis@email.com', phone: '(21) 96655-3030', city: 'Niterói', uf: 'RJ', cblpId: 'CBLP-028010', status: 'pendente', statusHistory: [{ at: rel(-2), by: 'p_camila', to: 'pendente' }], createdAt: rel(-2), lgpdConsentAt: rel(-2), avatarHue: 190, bodyweightCategory: '55 kg', ageCategory: 'Sênior', gender: 'F' },
-  { id: 'p_camila2', name: 'Camila Souza Reis', birth: '2004-04-11', email: 'camilasreis@email.com', phone: '(21) 96655-3030', city: 'Niterói', uf: 'RJ', cblpId: 'CBLP-022400', status: 'inativo', statusHistory: [{ at: rel(-700), by: 'p_rafael', to: 'ativo' }, { at: rel(-380), by: 'p_rafael', to: 'inativo', reason: 'Sem renovação anual' }], createdAt: rel(-700), lgpdConsentAt: rel(-700), avatarHue: 190, gender: 'F' },
-  { id: 'p_joao', name: 'João Victor Batista', birth: '2012-08-30', email: 'familia.batista@email.com', phone: '(21) 95544-2211', city: 'Rio de Janeiro', uf: 'RJ', cblpId: 'CBLP-028022', status: 'complementacao', statusHistory: [{ at: rel(-5), by: 'p_tatiane', to: 'pendente' }, { at: rel(-4), by: 'p_rafael', to: 'complementacao', reason: 'Enviar documento do responsável legal' }], createdAt: rel(-5), avatarHue: 75, bodyweightCategory: '49 kg', ageCategory: 'Sub-15', gender: 'M' },
+  { id: 'p_mariana', name: 'Mariana Okada', birth: '1999-03-03', email: 'mariana.okada@email.com', phone: '(11) 97777-1212', city: 'São Paulo', uf: 'SP', cblpId: 'CBLP-021145', status: 'ativo', statusHistory: [sc('ativo', 'p_rafael', -900)], createdAt: rel(-900), lgpdConsentAt: rel(-900), avatarHue: 260, bodyweightCategory: '69 kg', gender: 'F' },
+  { id: 'p_bruno', name: 'Bruno Tavares', birth: '1997-07-27', email: 'bruno.tavares@email.com', phone: '(21) 98000-4545', city: 'Rio de Janeiro', uf: 'RJ', cblpId: 'CBLP-017733', status: 'ativo', statusHistory: [sc('ativo', 'p_rafael', -1300)], createdAt: rel(-1300), lgpdConsentAt: rel(-1300), avatarHue: 50, bodyweightCategory: '95 kg', gender: 'M' },
+  { id: 'p_camila', name: 'Camila de Souza Reis', birth: '2004-04-11', email: 'camila.reis@email.com', phone: '(21) 96655-3030', city: 'Niterói', uf: 'RJ', cblpId: 'CBLP-028010', status: 'pendente', statusHistory: [{ at: rel(-2), by: 'p_camila', to: 'pendente' }], createdAt: rel(-2), lgpdConsentAt: rel(-2), avatarHue: 190, bodyweightCategory: '57 kg', gender: 'F' },
+  { id: 'p_camila2', name: 'Camila Souza Reis', birth: '2004-04-11', email: 'camilasreis@email.com', phone: '(21) 96655-3030', city: 'Niterói', uf: 'RJ', cblpId: 'CBLP-022400', status: 'inativo', statusHistory: [{ at: rel(-700), by: 'p_rafael', to: 'ativo' }, { at: rel(-380), by: 'p_rafael', to: 'inativo', reason: 'Sem renovação do registro' }], createdAt: rel(-700), lgpdConsentAt: rel(-700), avatarHue: 190, gender: 'F' },
+  { id: 'p_joao', name: 'João Victor Batista', birth: '2012-08-30', email: 'familia.batista@email.com', phone: '(21) 95544-2211', city: 'Rio de Janeiro', uf: 'RJ', cblpId: 'CBLP-028022', status: 'complementacao', statusHistory: [{ at: rel(-5), by: 'p_tatiane', to: 'pendente' }, { at: rel(-4), by: 'p_rafael', to: 'complementacao', reason: 'O documento do responsável está ilegível. Envie de novo, frente e verso.' }], createdAt: rel(-5), avatarHue: 75, gender: 'M' },
 ]
 
 const g = (id: string, personId: string, profile: RoleGrant['profile'], extra: Partial<RoleGrant> = {}): RoleGrant => ({
@@ -36,9 +37,9 @@ const g = (id: string, personId: string, profile: RoleGrant['profile'], extra: P
 
 export const seedGrants: RoleGrant[] = [
   g('g1', 'p_marcos', 1, { institutionId: 'i_cblp', scope: 'nacional' }),
-  g('g2', 'p_juliana', 2, { institutionId: 'i_cblp', sectorId: 's_atend', scope: 'nacional' }),
-  g('g3', 'p_rafael', 2, { institutionId: 'i_cblp', sectorId: 's_reg', scope: 'nacional' }),
-  g('g3b', 'p_helena', 2, { institutionId: 'i_cblp', sectorId: 's_tec', scope: 'nacional' }),
+  g('g2', 'p_juliana', 2, { institutionId: 'i_cblp', sectorId: 's_sec', cargo: 'Auxiliar', scope: 'nacional' }),
+  g('g3', 'p_rafael', 2, { institutionId: 'i_cblp', sectorId: 's_sec', cargo: 'Supervisor', scope: 'nacional' }),
+  g('g3b', 'p_helena', 2, { institutionId: 'i_cblp', sectorId: 's_tec', cargo: 'Supervisor', scope: 'nacional' }),
   g('g4', 'p_ana', 4, { institutionId: 'i_forca' }),
   g('g5', 'p_lucas', 4, { institutionId: 'i_forca' }),
   g('g6', 'p_pedro', 3, { institutionId: 'i_forca' }),
@@ -51,19 +52,19 @@ export const seedGrants: RoleGrant[] = [
   g('g13', 'p_tatiane', 9, { institutionId: 'i_forca', scope: 'institucional' }),
   g('g14', 'p_mariana', 4, { institutionId: 'i_ferro' }),
   g('g15', 'p_bruno', 4, { institutionId: 'i_guanabara' }),
-  g('g16', 'p_camila', 4, { institutionId: 'i_forca', status: 'pendente', history: [{ at: rel(-2), by: 'p_camila', to: 'pendente' }], start: relDate(-2) }),
+  g('g16', 'p_camila', 4, { institutionId: 'i_forca', status: 'pendente', history: [{ at: rel(-2), by: 'p_camila', to: 'pendente' }], start: relDate(-2), data: { atestadoValidade: relDate(300), antidopagemValidade: relDate(350) } }),
   g('g17', 'p_joao', 3, { institutionId: 'i_mare', status: 'complementacao', history: [{ at: rel(-4), by: 'p_rafael', to: 'complementacao' }], start: relDate(-5) }),
 ]
 
 export const seedInstitutions: Institution[] = [
-  { id: 'i_cblp', name: 'Confederação Brasileira de Levantamento de Pesos', shortName: 'CBLP', type: 'confederacao', cnpj: '00.000.000/0001-00', uf: 'RJ', city: 'Rio de Janeiro', email: 'contato@cblp.org.br', status: 'ativo' },
-  { id: 'i_flperj', name: 'Federação de Levantamento de Pesos do Estado do Rio de Janeiro', shortName: 'FLPERJ', type: 'federacao', cnpj: '11.222.333/0001-44', uf: 'RJ', city: 'Rio de Janeiro', parentId: 'i_cblp', email: 'contato@flperj.org.br', status: 'ativo', affiliation: { status: 'ativo', validUntil: relDate(200) } },
-  { id: 'i_fplp', name: 'Federação Paulista de Levantamento de Pesos', shortName: 'FPLP', type: 'federacao', cnpj: '22.333.444/0001-55', uf: 'SP', city: 'São Paulo', parentId: 'i_cblp', status: 'ativo', affiliation: { status: 'ativo', validUntil: relDate(160) } },
-  { id: 'i_fmglp', name: 'Federação Mineira de Levantamento de Pesos', shortName: 'FMGLP', type: 'federacao', cnpj: '33.444.555/0001-66', uf: 'MG', city: 'Belo Horizonte', parentId: 'i_cblp', status: 'ativo', affiliation: { status: 'ativo', validUntil: relDate(90) } },
-  { id: 'i_forca', name: 'Clube Força Carioca', shortName: 'Força Carioca', type: 'clube', cnpj: '44.555.666/0001-77', uf: 'RJ', city: 'Niterói', address: 'Av. Visconde do Rio Branco, 880 — Centro, Niterói/RJ', parentId: 'i_flperj', email: 'secretaria@forcacarioca.com.br', phone: '(21) 2611-9090', status: 'ativo', affiliation: { status: 'ativo', validUntil: relDate(24) } },
-  { id: 'i_guanabara', name: 'Associação Atlética Guanabara', shortName: 'AA Guanabara', type: 'associacao', cnpj: '55.666.777/0001-88', uf: 'RJ', city: 'Rio de Janeiro', parentId: 'i_flperj', status: 'ativo', affiliation: { status: 'ativo', validUntil: relDate(140) } },
+  { id: 'i_cblp', name: 'Confederação Brasileira de Levantamento de Pesos', shortName: 'CBLP', type: 'confederacao', uf: 'RJ', city: 'Rio de Janeiro', email: 'contato@cblp.org.br', status: 'ativo' },
+  { id: 'i_flperj', name: 'Federação de Levantamento de Pesos do Estado do Rio de Janeiro', shortName: 'FLPERJ', type: 'federacao', uf: 'RJ', city: 'Rio de Janeiro', parentId: 'i_cblp', email: 'contato@flperj.org.br', status: 'ativo', affiliation: { status: 'ativo', validUntil: relDate(200) } },
+  { id: 'i_fplp', name: 'Federação Paulista de Levantamento de Pesos', shortName: 'FPLP', type: 'federacao', uf: 'SP', city: 'São Paulo', parentId: 'i_cblp', status: 'ativo', affiliation: { status: 'ativo', validUntil: relDate(160) } },
+  { id: 'i_fmglp', name: 'Federação Mineira de Levantamento de Pesos', shortName: 'FMGLP', type: 'federacao', uf: 'MG', city: 'Belo Horizonte', parentId: 'i_cblp', status: 'ativo', affiliation: { status: 'ativo', validUntil: relDate(90) } },
+  { id: 'i_forca', name: 'Clube Força Carioca', shortName: 'Força Carioca', type: 'clube', uf: 'RJ', city: 'Niterói', address: 'Av. Visconde do Rio Branco, 880 — Centro, Niterói/RJ', parentId: 'i_flperj', email: 'secretaria@forcacarioca.com.br', phone: '(21) 2611-9090', status: 'ativo', affiliation: { status: 'ativo', validUntil: relDate(24) } },
+  { id: 'i_guanabara', name: 'Associação Atlética Guanabara', shortName: 'AA Guanabara', type: 'associacao', uf: 'RJ', city: 'Rio de Janeiro', parentId: 'i_flperj', status: 'ativo', affiliation: { status: 'ativo', validUntil: relDate(140) } },
   { id: 'i_mare', name: 'Núcleo Maré em Movimento', shortName: 'Núcleo Maré', type: 'nucleo', uf: 'RJ', city: 'Rio de Janeiro', parentId: 'i_flperj', status: 'ativo', affiliation: { status: 'ativo', validUntil: relDate(300) } },
-  { id: 'i_ferro', name: 'Equipe Ferro Paulista', shortName: 'Ferro Paulista', type: 'clube', cnpj: '66.777.888/0001-99', uf: 'SP', city: 'Campinas', parentId: 'i_fplp', status: 'ativo', affiliation: { status: 'ativo', validUntil: relDate(70) } },
+  { id: 'i_ferro', name: 'Equipe Ferro Paulista', shortName: 'Ferro Paulista', type: 'clube', uf: 'SP', city: 'Campinas', parentId: 'i_fplp', status: 'ativo', affiliation: { status: 'ativo', validUntil: relDate(70) } },
 ]
 
 export const seedRepresentations: Representation[] = [
@@ -72,16 +73,16 @@ export const seedRepresentations: Representation[] = [
 ]
 
 export const seedVinculos: Vinculo[] = [
-  { id: 'v1', personId: 'p_ana', kind: 'atleta', institutionId: 'i_forca', coachId: 'p_carlos', category: '59 kg · Sênior', start: relDate(-716), status: 'ativo', history: [{ at: rel(-716), by: 'p_rafael', to: 'ativo' }] },
-  { id: 'v2', personId: 'p_lucas', kind: 'atleta', institutionId: 'i_forca', coachId: 'p_carlos', category: '73 kg · Júnior', start: relDate(-300), status: 'ativo', history: [{ at: rel(-300), by: 'p_rafael', to: 'ativo' }] },
-  { id: 'v3', personId: 'p_pedro', kind: 'iniciante', institutionId: 'i_forca', coachId: 'p_carlos', category: '55 kg · Sub-15', start: relDate(-110), status: 'ativo', history: [{ at: rel(-110), by: 'p_rafael', to: 'ativo' }] },
+  { id: 'v1', personId: 'p_ana', kind: 'atleta', institutionId: 'i_forca', coachId: 'p_carlos', start: relDate(-716), status: 'ativo', history: [{ at: rel(-716), by: 'p_rafael', to: 'ativo' }] },
+  { id: 'v2', personId: 'p_lucas', kind: 'atleta', institutionId: 'i_forca', coachId: 'p_carlos', start: relDate(-300), status: 'ativo', history: [{ at: rel(-300), by: 'p_rafael', to: 'ativo' }] },
+  { id: 'v3', personId: 'p_pedro', kind: 'iniciante', institutionId: 'i_forca', coachId: 'p_carlos', start: relDate(-110), status: 'ativo', history: [{ at: rel(-110), by: 'p_rafael', to: 'ativo' }] },
   { id: 'v4', personId: 'p_carlos', kind: 'treinador', institutionId: 'i_forca', start: relDate(-1500), status: 'ativo', history: [{ at: rel(-1500), by: 'p_rafael', to: 'ativo' }] },
-  { id: 'v5', personId: 'p_mariana', kind: 'atleta', institutionId: 'i_ferro', coachId: 'p_diego', category: '64 kg · Sênior', start: relDate(-900), status: 'ativo', history: [{ at: rel(-900), by: 'p_rafael', to: 'ativo' }] },
+  { id: 'v5', personId: 'p_mariana', kind: 'atleta', institutionId: 'i_ferro', coachId: 'p_diego', start: relDate(-900), status: 'ativo', history: [{ at: rel(-900), by: 'p_rafael', to: 'ativo' }] },
   // Bruno: transferência preserva histórico (vínculo anterior encerrado, novo aponta para a origem)
-  { id: 'v6', personId: 'p_bruno', kind: 'atleta', institutionId: 'i_forca', coachId: 'p_carlos', category: '89 kg · Sênior', start: relDate(-1300), end: relDate(-200), status: 'inativo', history: [{ at: rel(-1300), by: 'p_rafael', to: 'ativo' }, { at: rel(-200), by: 'p_rafael', to: 'inativo', reason: 'Transferência para AA Guanabara' }] },
-  { id: 'v7', personId: 'p_bruno', kind: 'atleta', institutionId: 'i_guanabara', category: '89 kg · Sênior', start: relDate(-200), status: 'ativo', originVinculoId: 'v6', history: [{ at: rel(-200), by: 'p_rafael', to: 'ativo', reason: 'Transferência aprovada' }] },
-  { id: 'v8', personId: 'p_camila', kind: 'atleta', institutionId: 'i_forca', coachId: 'p_carlos', category: '55 kg · Sênior', start: relDate(-2), status: 'pendente', history: [{ at: rel(-2), by: 'p_camila', to: 'pendente' }], requestedAt: rel(-2) },
-  { id: 'v9', personId: 'p_joao', kind: 'iniciante', institutionId: 'i_mare', category: '49 kg · Sub-15', start: relDate(-5), status: 'complementacao', history: [{ at: rel(-4), by: 'p_rafael', to: 'complementacao', reason: 'Documento do responsável' }] },
+  { id: 'v6', personId: 'p_bruno', kind: 'atleta', institutionId: 'i_forca', coachId: 'p_carlos', start: relDate(-1300), end: relDate(-200), status: 'inativo', history: [{ at: rel(-1300), by: 'p_rafael', to: 'ativo' }, { at: rel(-200), by: 'p_rafael', to: 'inativo', reason: 'Transferência para AA Guanabara' }] },
+  { id: 'v7', personId: 'p_bruno', kind: 'atleta', institutionId: 'i_guanabara', start: relDate(-200), status: 'ativo', originVinculoId: 'v6', history: [{ at: rel(-200), by: 'p_rafael', to: 'ativo', reason: 'Transferência aprovada' }] },
+  { id: 'v8', personId: 'p_camila', kind: 'atleta', institutionId: 'i_forca', coachId: 'p_carlos', start: relDate(-2), status: 'pendente', history: [{ at: rel(-2), by: 'p_camila', to: 'pendente' }], requestedAt: rel(-2) },
+  { id: 'v9', personId: 'p_joao', kind: 'iniciante', institutionId: 'i_mare', start: relDate(-5), status: 'complementacao', history: [{ at: rel(-4), by: 'p_rafael', to: 'complementacao', reason: 'Documento do responsável' }] },
   { id: 'v10', personId: 'p_luiza', kind: 'profissional', institutionId: 'i_forca', start: relDate(-400), status: 'ativo', history: [{ at: rel(-400), by: 'p_rafael', to: 'ativo' }] },
   { id: 'v11', personId: 'p_fernanda', kind: 'arbitro', institutionId: 'i_fmglp', category: 'Árbitra nacional', start: relDate(-650), status: 'ativo', history: [{ at: rel(-650), by: 'p_rafael', to: 'ativo' }] },
   { id: 'v12', personId: 'p_carlos', kind: 'arbitro', institutionId: 'i_flperj', category: 'Árbitro estadual', start: relDate(-700), status: 'ativo', history: [{ at: rel(-700), by: 'p_rafael', to: 'ativo' }] },
@@ -96,44 +97,52 @@ export const seedGuardianships: Guardianship[] = [
 const dv = (fileName: string, days: number, by: string, size = 380000) => ({ v: 1, fileName, size, at: rel(days), by })
 
 export const seedDocuments: DocumentRec[] = [
-  { id: 'doc1', ownerKind: 'pessoa', ownerId: 'p_ana', type: 'Documento de identidade', status: 'aprovado', required: true, versions: [dv('rg-ana-beatriz.pdf', -716, 'p_ana')], reviewedBy: 'p_rafael' },
-  { id: 'doc2', ownerKind: 'pessoa', ownerId: 'p_ana', type: 'Atestado médico de aptidão', status: 'aprovado', required: true, restricted: true, validUntil: relDate(12), versions: [{ v: 1, fileName: 'atestado-2025.pdf', size: 210000, at: rel(-720), by: 'p_ana' }, { v: 2, fileName: 'atestado-2026.pdf', size: 245000, at: rel(-353), by: 'p_ana', note: 'Renovação anual' }], reviewedBy: 'p_rafael' },
+  { id: 'doc1', ownerKind: 'pessoa', ownerId: 'p_ana', type: DOC.id, status: 'aprovado', required: true, versions: [dv('rg-ana-beatriz.pdf', -716, 'p_ana')], reviewedBy: 'p_rafael' },
+  { id: 'doc2', ownerKind: 'pessoa', ownerId: 'p_ana', type: DOC.medical, status: 'aprovado', required: true, restricted: true, validUntil: relDate(12), versions: [{ v: 1, fileName: 'atestado-2025.pdf', size: 210000, at: rel(-720), by: 'p_ana' }, { v: 2, fileName: 'atestado-2026.pdf', size: 245000, at: rel(-353), by: 'p_ana', note: 'Renovação anual' }], reviewedBy: 'p_rafael' },
   { id: 'doc3', ownerKind: 'pessoa', ownerId: 'p_ana', type: 'Comprovante de residência', status: 'aprovado', required: true, versions: [dv('comprovante-icarai.pdf', -360, 'p_ana')] },
-  { id: 'doc4', ownerKind: 'pessoa', ownerId: 'p_pedro', type: 'Autorização do responsável', status: 'aprovado', required: true, versions: [dv('autorizacao-claudia-lima.pdf', -112, 'p_claudia')] },
-  { id: 'doc5', ownerKind: 'pessoa', ownerId: 'p_pedro', type: 'Atestado médico de aptidão', status: 'vencido', required: true, restricted: true, validUntil: relDate(-6), versions: [dv('atestado-pedro.pdf', -371, 'p_claudia')] },
-  { id: 'doc6', ownerKind: 'pessoa', ownerId: 'p_pedro', type: 'Documento de identidade', status: 'aprovado', required: true, versions: [dv('certidao-pedro.pdf', -118, 'p_claudia')] },
-  { id: 'doc7', ownerKind: 'pessoa', ownerId: 'p_fernanda', type: 'Certificado de arbitragem nacional', status: 'aprovado', versions: [dv('certificado-arbitragem.pdf', -600, 'p_fernanda')], validUntil: relDate(410) },
-  { id: 'doc8', ownerKind: 'instituicao', ownerId: 'i_forca', type: 'Estatuto social', status: 'aprovado', required: true, versions: [dv('estatuto-forca-carioca.pdf', -1000, 'p_tatiane', 1200000)] },
+  { id: 'doc4', ownerKind: 'pessoa', ownerId: 'p_pedro', type: DOC.guardianId, status: 'aprovado', required: true, versions: [dv('rg-claudia-lima.pdf', -112, 'p_claudia')] },
+  { id: 'doc5', ownerKind: 'pessoa', ownerId: 'p_pedro', type: DOC.medical, status: 'aprovado', required: true, restricted: true, validUntil: relDate(6), versions: [dv('atestado-pedro.pdf', -359, 'p_claudia')] },
+  { id: 'doc6', ownerKind: 'pessoa', ownerId: 'p_pedro', type: DOC.id, status: 'aprovado', required: true, versions: [dv('certidao-pedro.pdf', -118, 'p_claudia')] },
+  { id: 'doc7', ownerKind: 'pessoa', ownerId: 'p_fernanda', type: DOC.referee, status: 'aprovado', versions: [dv('certificado-arbitragem.pdf', -600, 'p_fernanda')], validUntil: relDate(410) },
+  { id: 'doc8', ownerKind: 'instituicao', ownerId: 'i_forca', type: DOC.statute, status: 'aprovado', required: true, versions: [dv('estatuto-forca-carioca.pdf', -1000, 'p_tatiane', 1200000)] },
   { id: 'doc9', ownerKind: 'instituicao', ownerId: 'i_forca', type: 'Ata de eleição da diretoria', status: 'em_analise', required: true, versions: [dv('ata-eleicao-2026.pdf', -1, 'p_tatiane', 640000)] },
-  { id: 'doc10', ownerKind: 'pessoa', ownerId: 'p_camila', type: 'Documento de identidade', status: 'em_analise', required: true, versions: [dv('rg-camila.jpg', -2, 'p_camila', 1800000)] },
-  { id: 'doc11', ownerKind: 'pessoa', ownerId: 'p_camila', type: 'Atestado médico de aptidão', status: 'pendente', required: true, restricted: true, versions: [] },
-  { id: 'doc12', ownerKind: 'pessoa', ownerId: 'p_luiza', type: 'Registro profissional (CRN)', status: 'aprovado', versions: [dv('crn-luiza.pdf', -400, 'p_luiza')] },
-  { id: 'doc13', ownerKind: 'pessoa', ownerId: 'p_carlos', type: 'Registro profissional (CREF)', status: 'aprovado', validUntil: relDate(220), versions: [dv('cref-carlos.pdf', -500, 'p_carlos')] },
-  { id: 'doc14', ownerKind: 'pessoa', ownerId: 'p_joao', type: 'Autorização do responsável', status: 'pendente', required: true, versions: [] },
-  { id: 'doc15', ownerKind: 'pessoa', ownerId: 'p_lucas', type: 'Atestado médico de aptidão', status: 'aprovado', required: true, restricted: true, validUntil: relDate(4), versions: [dv('atestado-lucas.pdf', -361, 'p_lucas')] },
+  { id: 'doc10', ownerKind: 'pessoa', ownerId: 'p_camila', type: DOC.id, status: 'em_analise', required: true, versions: [dv('rg-camila.jpg', -2, 'p_camila', 1800000)] },
+  { id: 'doc11', ownerKind: 'pessoa', ownerId: 'p_camila', type: DOC.medical, status: 'em_analise', required: true, restricted: true, validUntil: relDate(300), versions: [dv('atestado-camila.pdf', -2, 'p_camila')] },
+  { id: 'doc12', ownerKind: 'pessoa', ownerId: 'p_luiza', type: DOC.council, status: 'aprovado', versions: [dv('crn-luiza.pdf', -400, 'p_luiza')] },
+  { id: 'doc13', ownerKind: 'pessoa', ownerId: 'p_carlos', type: DOC.cref, status: 'aprovado', validUntil: relDate(220), versions: [dv('cref-carlos.pdf', -500, 'p_carlos')] },
+  { id: 'doc14', ownerKind: 'pessoa', ownerId: 'p_joao', type: DOC.guardianId, status: 'pendente', required: true, versions: [] },
+  { id: 'doc15', ownerKind: 'pessoa', ownerId: 'p_lucas', type: DOC.medical, status: 'aprovado', required: true, restricted: true, validUntil: relDate(4), versions: [dv('atestado-lucas.pdf', -361, 'p_lucas')] },
 ]
 
+/** Organograma do perfil Interno: 10 setores, todos ligados à Presidência. */
 export const seedSectors: Sector[] = [
-  { id: 's_atend', name: 'Atendimento', description: 'Primeiro contato, triagem e declarações' },
-  { id: 's_reg', name: 'Registro e Filiação', description: 'Cadastros, vínculos, transferências e filiações' },
-  { id: 's_tec', name: 'Técnico e Arbitragem', description: 'Eventos, credenciamento e arbitragem' },
-  { id: 's_fin', name: 'Financeiro', description: 'Anuidades, taxas e reembolsos' },
-  { id: 's_rh', name: 'RH', description: 'Equipe interna e colaboradores' },
-  { id: 's_edu', name: 'Educação', description: 'Cursos, turmas e certificados' },
+  { id: 's_pres', name: 'Presidência', description: 'Consulta a tudo: relatórios, cadastros e atividades. Só executa o que os setores delegarem' },
+  { id: 's_sec', name: 'Secretaria', description: 'Operação administrativa: recebe e encaminha demandas, valida e suspende cadastros' },
+  { id: 's_oper', name: 'Operacional', description: 'Competições, inscrições e resultados' },
+  { id: 's_tec', name: 'Técnico', description: 'Atletas, iniciantes, treinadores e árbitros; estatutos e contratos sociais' },
+  { id: 's_fin', name: 'Financeiro', description: 'Contas a receber e a pagar' },
+  { id: 's_integ', name: 'Integridade e Compliance', description: 'Antidopagem, denúncias, código de conduta, auditoria interna e registro de acessos' },
+  { id: 's_jur', name: 'Jurídico', description: 'Termos LGPD, contratos, pedidos dos titulares, ações e prestação de contas' },
+  { id: 's_inst', name: 'Integração', description: 'Relacionamento com federações, entidades, COB, IWF e poder público' },
+  { id: 's_mkt', name: 'Marketing', description: 'Comunicação e patrocinadores' },
+  { id: 's_proj', name: 'Projetos', description: 'Projetos ao COB e a entidades públicas e privadas, Lei de Incentivo e editais' },
 ]
 
 export const seedDemandTypes: DemandType[] = [
-  { id: 't_decl', name: 'Emissão de declaração', sectorId: 's_atend', slaDays: 3, description: 'Declaração de vínculo, participação ou filiação' },
-  { id: 't_cad', name: 'Atualização cadastral', sectorId: 's_reg', slaDays: 3, description: 'Correção de dados que exigem nova análise' },
-  { id: 't_transf', name: 'Transferência de vínculo', sectorId: 's_reg', slaDays: 10, description: 'Mudança de entidade ou federação' },
-  { id: 't_filia', name: 'Filiação ou renovação', sectorId: 's_reg', slaDays: 7, description: 'Filiação anual de entidade ou atleta' },
-  { id: 't_evento', name: 'Inscrição em evento', sectorId: 's_tec', slaDays: 5, description: 'Campeonatos, seletivas e clínicas' },
-  { id: 't_arb', name: 'Credenciamento de arbitragem', sectorId: 's_tec', slaDays: 7, description: 'Habilitação e mudança de nível' },
-  { id: 't_fin', name: 'Financeiro e anuidade', sectorId: 's_fin', slaDays: 5, description: 'Boletos, comprovantes e reembolsos' },
-  { id: 't_curso', name: 'Cursos e certificados', sectorId: 's_edu', slaDays: 4, description: 'Matrícula, correção de certificado' },
-  { id: 't_duvida', name: 'Dúvida ou orientação', sectorId: 's_atend', slaDays: 2, description: 'Perguntas gerais sobre procedimentos' },
-  { id: 't_doc', name: 'Envio de documento', sectorId: 's_reg', slaDays: 5, description: 'Pedido da gestão para envio de documento' },
-  { id: 't_int', name: 'Atividade interna', sectorId: 's_atend', slaDays: 3, description: 'Tarefa entre setores' },
+  { id: 't_decl', name: 'Declaração ou documento', sectorId: 's_sec', slaDays: 3, description: 'Declaração de vínculo, participação ou filiação' },
+  { id: 't_cad', name: 'Atualização cadastral', sectorId: 's_sec', slaDays: 3, description: 'Correção de dados que exigem nova análise' },
+  { id: 't_transf', name: 'Transferência de vínculo', sectorId: 's_sec', slaDays: 10, description: 'Mudança de entidade ou federação' },
+  { id: 't_filia', name: 'Filiação ou renovação', sectorId: 's_sec', slaDays: 7, description: 'Filiação de federação ou entidade' },
+  { id: 't_evento', name: 'Competições e inscrições', sectorId: 's_oper', slaDays: 5, description: 'Campeonatos, seletivas e resultados' },
+  { id: 't_arb', name: 'Arbitragem', sectorId: 's_tec', slaDays: 7, description: 'Habilitação, escala e mudança de nível' },
+  { id: 't_fin', name: 'Financeiro', sectorId: 's_fin', slaDays: 5, description: 'Contas a pagar, a receber e reembolsos' },
+  { id: 't_curso', name: 'Cursos e certificados', sectorId: 's_tec', slaDays: 4, description: 'Matrícula, correção de certificado' },
+  { id: 't_integ', name: 'Integridade e antidopagem', sectorId: 's_integ', slaDays: 5, description: 'Denúncias, conduta e curso antidopagem' },
+  { id: 't_lgpd', name: 'Meus dados pessoais (LGPD)', sectorId: 's_jur', slaDays: 15, description: 'Acesso, correção ou eliminação de dados. Resposta em até 15 dias' },
+  { id: 't_duvida', name: 'Dúvida ou orientação', sectorId: 's_sec', slaDays: 2, description: 'Perguntas gerais sobre procedimentos' },
+  { id: 't_doc', name: 'Envio de documento', sectorId: 's_sec', slaDays: 5, description: 'Pedido da CBLP para envio de documento' },
+  { id: 't_susp', name: 'Pedido de suspensão', sectorId: 's_sec', slaDays: 2, description: 'Pedido de Integridade e Compliance à Secretaria' },
+  { id: 't_int', name: 'Tarefa interna', sectorId: 's_sec', slaDays: 3, description: 'Tarefa entre setores' },
 ]
 
 const ev = (id: string, days: number, by: string, kind: Demand['events'][number]['kind'], text?: string, visibility: 'publica' | 'interna' = 'publica', extra: Partial<Demand['events'][number]> = {}) => ({ id, at: rel(days, 9 + (Math.abs(days * 7) % 8), 15), by, kind, text, visibility, ...extra })
@@ -142,10 +151,10 @@ export const seedDemands: Demand[] = [
   {
     id: 'd1', protocol: 'CBLP-2026-004812', flow: 'atendimento', authorId: 'p_ana', type: 't_decl', subject: 'Declaração de vínculo para o Bolsa Atleta',
     description: 'Preciso de uma declaração de vínculo ativo com o Clube Força Carioca e participação no Campeonato Brasileiro 2026 para anexar ao pedido do Bolsa Atleta. O prazo do edital termina no fim do mês.',
-    sectorId: 's_atend', assigneeId: 'p_juliana', priority: 'alta', dueAt: rel(1, 18), status: 'atendimento', createdAt: rel(-2, 9), updatedAt: rel(-1, 15), firstResponseAt: rel(-2, 14),
+    sectorId: 's_sec', assigneeId: 'p_juliana', priority: 'alta', dueAt: rel(1, 18), status: 'atendimento', createdAt: rel(-2, 9), updatedAt: rel(-1, 15), firstResponseAt: rel(-2, 14),
     events: [
       ev('e1', -2, 'p_ana', 'criada', 'Solicitação registrada.'),
-      ev('e2', -2, 'p_juliana', 'atribuicao', 'Atribuída a Juliana Prado (Atendimento).', 'publica', { from: 'aberta', to: 'atendimento' }),
+      ev('e2', -2, 'p_juliana', 'atribuicao', 'Atribuída a Juliana Prado (Secretaria).', 'publica', { from: 'aberta', to: 'atendimento' }),
       ev('e3', -2, 'p_juliana', 'mensagem', 'Olá, Ana. Já estamos preparando a declaração. Você precisa que conste o resultado do Brasileiro ou apenas a participação?'),
       ev('e4', -1, 'p_ana', 'mensagem', 'Só a participação e o vínculo ativo, por favor.'),
       ev('e5', -1, 'p_juliana', 'nota', 'Vínculo conferido no cadastro: ativo desde 2024, sem pendências. Assinatura do presidente necessária — pedir ao Marcos na sexta.', 'interna'),
@@ -153,12 +162,12 @@ export const seedDemands: Demand[] = [
   },
   {
     id: 'd2', protocol: 'CBLP-2026-004790', flow: 'atendimento', authorId: 'p_tatiane', actingInstitutionId: 'i_forca', type: 't_filia', subject: 'Renovação da filiação anual 2027 — Força Carioca',
-    description: 'Encaminhamos a ata de eleição da nova diretoria e o comprovante da anuidade para renovação da filiação do clube.',
-    sectorId: 's_reg', assigneeId: 'p_rafael', priority: 'normal', dueAt: rel(3, 18), status: 'aguardando_decisao', createdAt: rel(-4, 10), updatedAt: rel(-1, 11), firstResponseAt: rel(-4, 16),
+    description: 'Encaminhamos a ata de eleição da nova diretoria e o comprovante de filiação para renovação da filiação do clube.',
+    sectorId: 's_sec', assigneeId: 'p_rafael', priority: 'normal', dueAt: rel(3, 18), status: 'aguardando_decisao', createdAt: rel(-4, 10), updatedAt: rel(-1, 11), firstResponseAt: rel(-4, 16),
     events: [
       ev('e6', -4, 'p_tatiane', 'criada', 'Solicitação registrada em nome de Clube Força Carioca.'),
       ev('e7', -4, 'p_tatiane', 'anexo', undefined, 'publica', { attachment: { fileName: 'ata-eleicao-2026.pdf', size: 640000, docId: 'doc9' } }),
-      ev('e8', -4, 'p_juliana', 'atribuicao', 'Triagem: setor Registro e Filiação, responsável Rafael Nogueira.', 'publica', { from: 'aberta', to: 'triagem' }),
+      ev('e8', -4, 'p_juliana', 'atribuicao', 'Triagem: setor Secretaria, responsável Rafael Nogueira.', 'publica', { from: 'aberta', to: 'triagem' }),
       ev('e9', -3, 'p_rafael', 'status', 'Análise documental iniciada.', 'publica', { from: 'triagem', to: 'atendimento' }),
       ev('e10', -1, 'p_rafael', 'nota', 'Documentação completa. Mudança de presidente exige homologação do gestor antes de renovar.', 'interna'),
       ev('e11', -1, 'p_rafael', 'encaminhamento', 'Encaminhada a Marcos Vianna para decisão.', 'publica', { from: 'atendimento', to: 'aguardando_decisao' }),
@@ -173,13 +182,13 @@ export const seedDemands: Demand[] = [
   {
     id: 'd4', protocol: 'CBLP-2026-004829', flow: 'atendimento', authorId: 'p_roberto', actingInstitutionId: 'i_flperj', type: 't_evento', subject: 'Inscrição coletiva — Campeonato Brasileiro Sub-17',
     description: 'Envio da relação de 14 atletas da FLPERJ para o Campeonato Brasileiro Sub-17. Solicitamos conferência de filiação de todos.',
-    sectorId: 's_tec', priority: 'alta', dueAt: rel(2, 18), status: 'triagem', createdAt: rel(-1, 11), updatedAt: rel(-1, 11),
-    events: [ev('e13', -1, 'p_roberto', 'criada', 'Solicitação registrada em nome de FLPERJ.'), ev('e14', -1, 'p_juliana', 'status', 'Em triagem pelo Atendimento.', 'publica', { from: 'aberta', to: 'triagem' })],
+    sectorId: 's_oper', priority: 'alta', dueAt: rel(2, 18), status: 'triagem', createdAt: rel(-1, 11), updatedAt: rel(-1, 11),
+    events: [ev('e13', -1, 'p_roberto', 'criada', 'Solicitação registrada em nome de FLPERJ.'), ev('e14', -1, 'p_juliana', 'status', 'Encaminhada ao setor Operacional.', 'publica', { from: 'aberta', to: 'triagem' })],
   },
   {
     id: 'd5', protocol: 'CBLP-2026-004650', flow: 'atendimento', authorId: 'p_carlos', type: 't_duvida', subject: 'Vínculo de atleta transferido continua na minha lista?',
     description: 'O atleta Bruno Tavares foi transferido para a AA Guanabara. Ele ainda deveria aparecer para mim?',
-    sectorId: 's_atend', assigneeId: 'p_juliana', priority: 'baixa', dueAt: rel(-18), status: 'concluida', createdAt: rel(-21), updatedAt: rel(-19), firstResponseAt: rel(-20), closedAt: rel(-19),
+    sectorId: 's_sec', assigneeId: 'p_juliana', priority: 'baixa', dueAt: rel(-18), status: 'concluida', createdAt: rel(-21), updatedAt: rel(-19), firstResponseAt: rel(-20), closedAt: rel(-19),
     events: [
       ev('e15', -21, 'p_carlos', 'criada', 'Solicitação registrada.'),
       ev('e16', -20, 'p_juliana', 'mensagem', 'Oi, Carlos. Com a transferência o vínculo antigo foi encerrado e o acesso aos treinos do Bruno foi revogado. O histórico do período em que ele treinou com você continua preservado.'),
@@ -190,28 +199,28 @@ export const seedDemands: Demand[] = [
   {
     id: 'd6', protocol: 'CBLP-2026-004801', flow: 'gestao', authorId: 'p_juliana', type: 't_doc', subject: 'Atestado médico atualizado para o Brasileiro',
     description: 'Para confirmar a inscrição no Campeonato Brasileiro, envie o atestado médico de aptidão com validade até a data da competição.',
-    sectorId: 's_reg', priority: 'alta', dueAt: rel(5, 18), status: 'atendimento', createdAt: rel(-3, 14), updatedAt: rel(-3, 14),
+    sectorId: 's_sec', priority: 'alta', dueAt: rel(5, 18), status: 'atendimento', createdAt: rel(-3, 14), updatedAt: rel(-3, 14),
     events: [ev('e18', -3, 'p_juliana', 'criada', 'Pedido enviado a 3 destinatários.')],
   },
-  { id: 'd6a', parentId: 'd6', protocol: 'CBLP-2026-004801-1', flow: 'gestao', authorId: 'p_juliana', recipientId: 'p_ana', type: 't_doc', subject: 'Atestado médico atualizado para o Brasileiro', description: 'Para confirmar a inscrição no Campeonato Brasileiro, envie o atestado médico de aptidão com validade até a data da competição.', sectorId: 's_reg', priority: 'alta', dueAt: rel(5, 18), status: 'aguardando_complemento', createdAt: rel(-3, 14), updatedAt: rel(-3, 14), events: [ev('e19', -3, 'p_juliana', 'criada', 'Pedido recebido.'), ev('e19b', -3, 'p_ana', 'leitura', 'Lido por Ana Beatriz Costa.')] },
-  { id: 'd6b', parentId: 'd6', protocol: 'CBLP-2026-004801-2', flow: 'gestao', authorId: 'p_juliana', recipientId: 'p_lucas', type: 't_doc', subject: 'Atestado médico atualizado para o Brasileiro', description: 'Para confirmar a inscrição no Campeonato Brasileiro, envie o atestado médico de aptidão com validade até a data da competição.', sectorId: 's_reg', priority: 'alta', dueAt: rel(5, 18), status: 'concluida', createdAt: rel(-3, 14), updatedAt: rel(-1, 9), closedAt: rel(-1, 9), firstResponseAt: rel(-2, 20), events: [ev('e20', -3, 'p_juliana', 'criada', 'Pedido recebido.'), ev('e21', -2, 'p_lucas', 'anexo', 'Segue atestado.', 'publica', { attachment: { fileName: 'atestado-lucas-2026.pdf', size: 230000 } }), ev('e22', -1, 'p_rafael', 'status', 'Documento conferido.', 'publica', { from: 'aguardando_complemento', to: 'concluida' })] },
-  { id: 'd6c', parentId: 'd6', protocol: 'CBLP-2026-004801-3', flow: 'gestao', authorId: 'p_juliana', recipientId: 'p_pedro', type: 't_doc', subject: 'Atestado médico atualizado para o Brasileiro', description: 'Para confirmar a inscrição no Campeonato Brasileiro, envie o atestado médico de aptidão com validade até a data da competição.', sectorId: 's_reg', priority: 'alta', dueAt: rel(5, 18), status: 'aguardando_complemento', createdAt: rel(-3, 14), updatedAt: rel(-3, 14), events: [ev('e23', -3, 'p_juliana', 'criada', 'Pedido recebido.')] },
+  { id: 'd6a', parentId: 'd6', protocol: 'CBLP-2026-004801-1', flow: 'gestao', authorId: 'p_juliana', recipientId: 'p_ana', type: 't_doc', subject: 'Atestado médico atualizado para o Brasileiro', description: 'Para confirmar a inscrição no Campeonato Brasileiro, envie o atestado médico de aptidão com validade até a data da competição.', sectorId: 's_sec', priority: 'alta', dueAt: rel(5, 18), status: 'aguardando_complemento', createdAt: rel(-3, 14), updatedAt: rel(-3, 14), events: [ev('e19', -3, 'p_juliana', 'criada', 'Pedido recebido.'), ev('e19b', -3, 'p_ana', 'leitura', 'Lido por Ana Beatriz Costa.')] },
+  { id: 'd6b', parentId: 'd6', protocol: 'CBLP-2026-004801-2', flow: 'gestao', authorId: 'p_juliana', recipientId: 'p_lucas', type: 't_doc', subject: 'Atestado médico atualizado para o Brasileiro', description: 'Para confirmar a inscrição no Campeonato Brasileiro, envie o atestado médico de aptidão com validade até a data da competição.', sectorId: 's_sec', priority: 'alta', dueAt: rel(5, 18), status: 'concluida', createdAt: rel(-3, 14), updatedAt: rel(-1, 9), closedAt: rel(-1, 9), firstResponseAt: rel(-2, 20), events: [ev('e20', -3, 'p_juliana', 'criada', 'Pedido recebido.'), ev('e21', -2, 'p_lucas', 'anexo', 'Segue atestado.', 'publica', { attachment: { fileName: 'atestado-lucas-2026.pdf', size: 230000 } }), ev('e22', -1, 'p_rafael', 'status', 'Documento conferido.', 'publica', { from: 'aguardando_complemento', to: 'concluida' })] },
+  { id: 'd6c', parentId: 'd6', protocol: 'CBLP-2026-004801-3', flow: 'gestao', authorId: 'p_juliana', recipientId: 'p_pedro', type: 't_doc', subject: 'Atestado médico atualizado para o Brasileiro', description: 'Para confirmar a inscrição no Campeonato Brasileiro, envie o atestado médico de aptidão com validade até a data da competição.', sectorId: 's_sec', priority: 'alta', dueAt: rel(5, 18), status: 'aguardando_complemento', createdAt: rel(-3, 14), updatedAt: rel(-3, 14), events: [ev('e23', -3, 'p_juliana', 'criada', 'Pedido recebido.')] },
   {
     id: 'd7', protocol: 'CBLP-2026-004815', flow: 'interno', authorId: 'p_juliana', type: 't_int', subject: 'Conferir lote importado pela Força Carioca',
     description: 'O clube importou 6 cadastros. Dois ficaram em revisão por possível duplicidade. Favor conferir antes da ativação.',
-    sectorId: 's_reg', assigneeId: 'p_rafael', priority: 'normal', dueAt: rel(-1, 18), status: 'atendimento', createdAt: rel(-3, 11), updatedAt: rel(-2, 10), firstResponseAt: rel(-2, 10),
-    events: [ev('e24', -3, 'p_juliana', 'criada', 'Atividade interna criada para Registro e Filiação.', 'interna'), ev('e25', -2, 'p_rafael', 'nota', 'Iniciando a conferência. Camila de Souza Reis parece ser a mesma pessoa do cadastro inativo CBLP-022400.', 'interna')],
+    sectorId: 's_sec', assigneeId: 'p_rafael', priority: 'normal', dueAt: rel(-1, 18), status: 'atendimento', createdAt: rel(-3, 11), updatedAt: rel(-2, 10), firstResponseAt: rel(-2, 10),
+    events: [ev('e24', -3, 'p_juliana', 'criada', 'Atividade interna criada para a Secretaria.', 'interna'), ev('e25', -2, 'p_rafael', 'nota', 'Iniciando a conferência. Camila de Souza Reis parece ser a mesma pessoa do cadastro inativo CBLP-022400.', 'interna')],
   },
   {
-    id: 'd8', protocol: 'CBLP-2026-004702', flow: 'atendimento', authorId: 'p_mariana', type: 't_fin', subject: 'Comprovante da anuidade em duplicidade',
-    description: 'Paguei a anuidade duas vezes por engano (boleto e PIX). Solicito o reembolso de uma das cobranças.',
+    id: 'd8', protocol: 'CBLP-2026-004702', flow: 'atendimento', authorId: 'p_mariana', type: 't_fin', subject: 'Reembolso de passagem para a seletiva',
+    description: 'Comprei a passagem para a seletiva nacional e tenho o comprovante. Solicito o reembolso previsto na convocação.',
     sectorId: 's_fin', priority: 'normal', dueAt: rel(-3, 18), status: 'triagem', createdAt: rel(-9), updatedAt: rel(-8), firstResponseAt: rel(-8),
     events: [ev('e26', -9, 'p_mariana', 'criada', 'Solicitação registrada.'), ev('e27', -8, 'p_juliana', 'status', 'Encaminhada ao Financeiro.', 'publica', { from: 'aberta', to: 'triagem' })],
   },
   {
     id: 'd9', protocol: 'CBLP-2026-004780', flow: 'atendimento', authorId: 'p_lucas', type: 't_cad', subject: 'Correção da data de nascimento',
     description: 'Minha data de nascimento está errada no cadastro (aparece 2006-09-08, o correto é 2006-08-09).',
-    sectorId: 's_reg', assigneeId: 'p_rafael', priority: 'normal', dueAt: rel(1, 18), status: 'aguardando_complemento', slaPaused: true, createdAt: rel(-5), updatedAt: rel(-4), firstResponseAt: rel(-4),
+    sectorId: 's_sec', assigneeId: 'p_rafael', priority: 'normal', dueAt: rel(1, 18), status: 'aguardando_complemento', slaPaused: true, createdAt: rel(-5), updatedAt: rel(-4), firstResponseAt: rel(-4),
     events: [ev('e28', -5, 'p_lucas', 'criada', 'Solicitação registrada.'), ev('e29', -4, 'p_rafael', 'mensagem', 'Lucas, para alterar a data de nascimento precisamos de uma foto do documento de identidade com a data correta. O prazo fica suspenso até o envio.', 'publica', { from: 'atendimento', to: 'aguardando_complemento' })],
   },
   {
@@ -240,7 +249,7 @@ export const seedExercises: Exercise[] = [
 ]
 
 export const seedPlans: Plan[] = [
-  { id: 'pl1', coachId: 'p_carlos', athleteIds: ['p_ana'], title: 'Ciclo preparatório — Brasileiro Sênior', goal: 'Elevar o total para 195 kg mantendo a técnica do arranco acima de 85%.', start: relDate(-14), end: relDate(21), status: 'publicado', createdAt: rel(-16), publishedAt: rel(-15) },
+  { id: 'pl1', coachId: 'p_carlos', athleteIds: ['p_ana'], title: 'Ciclo preparatório — Brasileiro Adulto', goal: 'Elevar o total para 195 kg mantendo a técnica do arranco acima de 85%.', start: relDate(-14), end: relDate(21), status: 'publicado', createdAt: rel(-16), publishedAt: rel(-15) },
   { id: 'pl2', coachId: 'p_carlos', athleteIds: ['p_pedro', 'p_lucas'], title: 'Base técnica — grupo de formação', goal: 'Consolidar as posições do arranco e do arremesso com cargas leves.', start: relDate(-7), end: relDate(28), status: 'publicado', createdAt: rel(-9), publishedAt: rel(-8) },
   { id: 'pl3', coachId: 'p_carlos', athleteIds: ['p_ana'], title: 'Transição pós-competição', goal: 'Recuperação ativa e mobilidade após o Brasileiro.', start: relDate(22), end: relDate(36), status: 'rascunho', createdAt: rel(-1) },
   { id: 'pl4', coachId: 'p_diego', athleteIds: ['p_mariana'], title: 'Bloco de força — Mariana', goal: 'Força máxima no agachamento.', start: relDate(-10), end: relDate(20), status: 'publicado', createdAt: rel(-11), publishedAt: rel(-11) },
@@ -365,28 +374,28 @@ export const seedNotifications: Notification[] = [
   n('n6', 'p_carlos', 'treino', 'Ana registrou o treino', 'Arremesso pesado — parcial, PSE 9, 1 vídeo', -1, { name: 'execucao', id: 'ex2' }),
   n('n7', 'p_carlos', 'curso', 'Matrícula aguardando liberação', 'Arbitragem Estadual — Nível 1', -1, { name: 'curso', id: 'c2' }),
   n('n8', 'p_juliana', 'demanda', 'Nova solicitação na fila', 'Credenciamento para o Sul-Americano Interclubes', 0, { name: 'demanda', id: 'd3' }),
-  n('n9', 'p_juliana', 'demanda', 'Demanda vencida', 'Comprovante da anuidade em duplicidade', -1, { name: 'demanda', id: 'd8' }),
+  n('n9', 'p_juliana', 'demanda', 'Demanda vencida', 'Reembolso de passagem para a seletiva', -1, { name: 'demanda', id: 'd8' }),
   n('n10', 'p_marcos', 'demanda', 'Decisão pendente', 'Renovação da filiação — Força Carioca', -1, { name: 'demanda', id: 'd2' }),
   n('n11', 'p_rafael', 'cadastro', '2 cadastros aguardando análise', 'Camila de Souza Reis e João Victor Batista', -1, { name: 'cadastros' }),
-  n('n12', 'p_tatiane', 'documento', 'Ata de eleição em análise', 'Registro e Filiação está conferindo o documento.', -1, { name: 'minha-instituicao' }),
+  n('n12', 'p_tatiane', 'documento', 'Ata de eleição em análise', 'A Secretaria está conferindo o documento.', -1, { name: 'minha-instituicao' }),
   n('n13', 'p_pedro', 'treino', 'Treino de hoje publicado', 'Primeiro tempo e agachamento frontal', 0, { name: 'sessao', id: 'ss7' }),
-  n('n14', 'p_claudia', 'vencimento', 'Atestado do Pedro vencido', 'Envie um novo atestado médico para regularizar.', -6, { name: 'documentos' }),
+  n('n14', 'p_claudia', 'vencimento', 'Atestado do Pedro vence em 6 dias', 'Envie um novo atestado para o registro não vencer.', -1, { name: 'documentos' }),
   n('n15', 'p_fernanda', 'curso', 'Certificado disponível', 'Arbitragem Estadual — Nível 1', -170, { name: 'certificado', id: 'cert1' }, true),
   n('n16', 'p_luiza', 'treino', 'Novo registro de Ana Beatriz', 'Arremesso pesado — parcial', -1, { name: 'atleta-treino', personId: 'p_ana' }),
   n('n17', 'p_roberto', 'demanda', 'Solicitação em triagem', 'Inscrição coletiva — Brasileiro Sub-17', -1, { name: 'demanda', id: 'd4' }),
 ]
 
 export const seedAnnouncements: Announcement[] = [
-  { id: 'a1', title: 'Inscrições abertas: Campeonato Brasileiro Sênior', body: 'As inscrições vão até o dia 30. Confira se seu atestado médico e sua filiação estão válidos — o app avisa se houver pendência.', authorId: 'p_marcos', institutionId: 'i_cblp', segment: { profiles: [4, 5] }, at: rel(-5, 9), recipients: ['p_ana', 'p_lucas', 'p_mariana', 'p_bruno', 'p_carlos', 'p_diego'], delivered: ['p_ana', 'p_lucas', 'p_mariana', 'p_bruno', 'p_carlos', 'p_diego'], read: ['p_ana', 'p_carlos', 'p_mariana', 'p_diego'], channels: ['app', 'email'] },
+  { id: 'a1', title: 'Inscrições abertas: Campeonato Brasileiro Adulto', body: 'As inscrições vão até o dia 30. Confira se seu atestado médico e seu registro estão válidos — o app avisa se houver pendência.', authorId: 'p_marcos', institutionId: 'i_cblp', segment: { profiles: [4, 5] }, at: rel(-5, 9), recipients: ['p_ana', 'p_lucas', 'p_mariana', 'p_bruno', 'p_carlos', 'p_diego'], delivered: ['p_ana', 'p_lucas', 'p_mariana', 'p_bruno', 'p_carlos', 'p_diego'], read: ['p_ana', 'p_carlos', 'p_mariana', 'p_diego'], channels: ['app', 'email'] },
   { id: 'a2', title: 'Clínica de arbitragem no Rio', body: 'A FLPERJ realiza clínica de atualização para árbitros no dia 06/12, das 9h às 13h.', authorId: 'p_roberto', institutionId: 'i_flperj', segment: { profiles: [6], ufs: ['RJ'] }, at: rel(-8, 15), recipients: ['p_carlos'], delivered: ['p_carlos'], read: [], channels: ['app'] },
 ]
 
 export const seedAudit: AuditEntry[] = [
   { id: 'au1', at: rel(-1, 11), actorId: 'p_rafael', action: 'Encaminhou demanda', target: 'CBLP-2026-004790', detail: 'Para Marcos Vianna (decisão)' },
   { id: 'au2', at: rel(-2, 10), actorId: 'p_tatiane', actingInstitutionId: 'i_forca', action: 'Importou cadastros em lote', target: 'importacao-forca-nov.csv', detail: '4 aceitos · 1 rejeitado · 1 em revisão' },
-  { id: 'au3', at: rel(-4, 9), actorId: 'p_rafael', action: 'Solicitou complementação', target: 'João Victor Batista', detail: 'Documento do responsável legal' },
+  { id: 'au3', at: rel(-4, 9), actorId: 'p_rafael', action: 'Devolveu cadastro com exigência', target: 'João Victor Batista', detail: 'Documento do responsável legal' },
   { id: 'au4', at: rel(-200, 12), actorId: 'p_rafael', action: 'Aprovou transferência de vínculo', target: 'Bruno Tavares', detail: 'Força Carioca → AA Guanabara; acesso do treinador anterior revogado' },
-  { id: 'au5', at: rel(-400, 9), actorId: 'p_marcos', action: 'Concedeu perfil', target: 'Juliana Prado', detail: 'Perfil 2 · Atendimento' },
+  { id: 'au5', at: rel(-400, 9), actorId: 'p_marcos', action: 'Concedeu perfil', target: 'Juliana Prado', detail: 'Perfil 2 · Secretaria, Auxiliar' },
 ]
 
 export const seedImports: ImportReport[] = [

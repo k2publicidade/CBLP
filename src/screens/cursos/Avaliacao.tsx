@@ -34,7 +34,7 @@ export function Avaliacao({ courseId }: { courseId: string }) {
   if (phase === 'result' && result) {
     const remaining = co.quiz.maxAttempts - en.attempts.length
     return (
-      <Screen title="Resultado" back eyebrow={co.title}
+      <Screen title="Resultado" back layout="narrow" eyebrow={co.title}
         footer={result.certificateId ? (
           <Button full size="lg" variant="gold" icon={<Award size={18} />} onClick={() => replace({ name: 'certificado', id: result.certificateId! })}>Ver meu certificado</Button>
         ) : !result.passed && remaining > 0 ? (
@@ -58,7 +58,7 @@ export function Avaliacao({ courseId }: { courseId: string }) {
           </Banner>
         )}
         <Card>
-          <div className="eyebrow mb-2">Gabarito</div>
+          <div className="mb-2 text-[13px] font-semibold text-muted">Gabarito</div>
           <ol className="flex flex-col gap-2">
             {qs.map((q, i) => {
               const key = result.correct?.[i] ?? q.correct
@@ -87,7 +87,7 @@ export function Avaliacao({ courseId }: { courseId: string }) {
 
   if (phase === 'intro') {
     return (
-      <Screen title="Avaliação final" back eyebrow={co.title}
+      <Screen title="Avaliação final" back layout="narrow" eyebrow={co.title}
         footer={<Button full size="lg" disabled={left <= 0} onClick={() => setPhase('quiz')}>{passedBefore ? 'Refazer para treinar' : 'Começar avaliação'}</Button>}>
         <Card>
           <ul className="flex flex-col gap-2.5 text-[14.5px]">
@@ -113,7 +113,7 @@ export function Avaliacao({ courseId }: { courseId: string }) {
       setPhase('result')
     }
     return (
-      <Screen title="Revisar respostas" back eyebrow={co.title}
+      <Screen title="Revisar respostas" back layout="narrow" eyebrow={co.title}
         footer={<Button full size="lg" disabled={missing > 0} onClick={submit}>{missing ? `Faltam ${missing} ${missing === 1 ? 'resposta' : 'respostas'}` : 'Enviar avaliação'}</Button>}>
         <div className="flex flex-col gap-2">
           {qs.map((q, i) => (
@@ -134,7 +134,7 @@ export function Avaliacao({ courseId }: { courseId: string }) {
 
   const q = qs[step]
   return (
-    <Screen title={`Questão ${step + 1} de ${qs.length}`} back eyebrow={co.title}
+    <Screen title={`Questão ${step + 1} de ${qs.length}`} back layout="narrow" eyebrow={co.title}
       footer={
         <div className="flex gap-2">
           <Button variant="secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>Anterior</Button>

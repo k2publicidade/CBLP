@@ -1,0 +1,37 @@
+/* Entrada da logo: o arranco. Pegada no chão, recuo, puxada, encaixe em agachamento e subida.
+   Braços, barra, cabeça e pernas usam os mesmos quadros e a mesma curva, então as mãos nunca saem da barra.
+   --lg-t é a duração do levantamento; o resto acontece em frações dela. */
+.lg { --lg-t: 1.7s; overflow: visible; }
+.lg-p, .lg-ring, .lg-line { animation-duration: var(--lg-t); animation-fill-mode: both; }
+.lg-p { animation-timing-function: cubic-bezier(.45,.05,.35,1); }
+.lg-bar { animation-name: lg-bar; }
+.lg-plates { animation-name: lg-plates; animation-timing-function: ease-in-out; }
+.lg-arms { animation-name: lg-arms; transform-origin: 320px 382px; }
+.lg-head { animation-name: lg-head; }
+.lg-legs { animation-name: lg-legs; transform-origin: 320px 466px; }
+.lg-line { fill: none; stroke: currentColor; stroke-width: 60px; stroke-dasharray: 1; animation-name: lg-line; animation-timing-function: cubic-bezier(.3,.7,.2,1); }
+.lg-low { animation-duration: calc(var(--lg-t) * .55); }
+.lg-top { animation-duration: calc(var(--lg-t) * .34); animation-delay: calc(var(--lg-t) * .68); }
+.lg-ring { fill: none; stroke: var(--gold, #E8B23A); stroke-width: 9px; transform-origin: 320px 328px; opacity: 0; animation-name: lg-ring; animation-fill-mode: forwards; animation-duration: calc(var(--lg-t) * .42); animation-delay: calc(var(--lg-t) * .94); animation-timing-function: cubic-bezier(.1,.7,.2,1); }
+
+/*            chão        recuo       puxada      extensão    encaixe     agachado    trava       final  */
+@keyframes lg-bar  { 0% { transform: translateY(184.5px); opacity: 0 } 7% { opacity: 1 } 9%, 14% { transform: translateY(184.5px) } 30% { transform: translateY(106.5px) } 44% { transform: translateY(32.5px) } 57% { transform: translateY(72.5px) } 65%, 71% { transform: translateY(82.5px) } 90% { transform: translateY(-7px) } 100% { transform: none } }
+@keyframes lg-arms { 0% { transform: translateY(48px) scaleY(.139); opacity: 0 } 7% { opacity: 1 } 9%, 14% { transform: translateY(58px) scaleY(.202) } 30% { transform: translateY(20px) scaleY(.454) } 44% { transform: translateY(-8px) scaleY(.744) } 57% { transform: translateY(58px) scaleY(.909) } 65%, 71% { transform: translateY(68px) scaleY(.909) } 90% { transform: translateY(-6px) scaleY(1.006) } 100% { transform: none } }
+@keyframes lg-head { 0% { transform: translateY(74px); opacity: 0 } 7% { opacity: 1 } 9%, 14% { transform: translateY(86px) } 30% { transform: translateY(26px) } 44% { transform: translateY(-18px) } 57% { transform: translateY(62px) } 65%, 71% { transform: translateY(74px) } 90% { transform: translateY(-7px) } 100% { transform: none } }
+@keyframes lg-legs { 0% { transform: scaleY(.429); opacity: 0 } 7% { opacity: 1 } 9%, 14% { transform: scaleY(.31) } 30% { transform: scaleY(.762) } 44% { transform: scaleY(1.095) } 57% { transform: scaleY(.31) } 65%, 71% { transform: scaleY(.19) } 90% { transform: scaleY(1.071) } 100% { transform: none } }
+/* As anilhas chegam depois da barra: pesam na puxada, sobem na virada e assentam no fim. */
+@keyframes lg-plates { 0%, 14% { transform: none } 26% { transform: translateY(7px) } 46% { transform: translateY(-4px) } 60% { transform: translateY(8px) } 70% { transform: none } 80% { transform: translateY(5px) } 92% { transform: translateY(-5px) } 100% { transform: none } }
+@keyframes lg-line { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
+@keyframes lg-ring { 0% { opacity: .9; transform: scale(.96) } 100% { opacity: 0; transform: scale(1.32) } }
+
+/* Nome: sobe letra a letra quando a barra trava. */
+.lg-word { display: inline-flex; overflow: hidden; }
+.lg-word > span { animation: lg-letter .5s cubic-bezier(.2,.9,.2,1) both; }
+.lg-after { animation: lg-after .45s ease-out both; }
+@keyframes lg-letter { from { transform: translateY(105%) } to { transform: none } }
+@keyframes lg-after { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+
+@media (prefers-reduced-motion: reduce) {
+  .lg-p, .lg-line, .lg-word > span, .lg-after { animation: none; }
+  .lg-ring { display: none; }
+}

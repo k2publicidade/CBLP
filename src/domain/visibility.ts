@@ -8,10 +8,23 @@ import * as P from '../data/permissions'
 export function publicDb(db: Db): Db {
   return {
     people: [], grants: [], representations: [], vinculos: [], guardianships: [], documents: [], demands: [], notifications: [], announcements: [],
-    plans: [], sessions: [], executions: [], enrollments: [], certificates: [], audit: [], imports: [],
-    institutions: db.institutions.filter((i) => i.status === 'ativo').map((i) => ({ ...i, email: undefined, phone: undefined, cnpj: undefined })),
+    plans: [], sessions: [], executions: [], enrollments: [], certificates: [], audit: [], imports: [], consents: [], accessLog: [], competitions: [], entries: [], messages: [], attendances: [],
+    institutions: db.institutions.filter((i) => i.status === 'ativo').map((i) => ({ ...i, email: undefined, phone: undefined, cnpj: undefined, address: undefined, zip: undefined, legalRep: undefined, data: undefined, history: undefined, checklist: undefined, linkConfirmed: undefined })),
     sectors: db.sectors, demandTypes: db.demandTypes, exercises: db.exercises,
     courses: db.courses.filter((x) => x.status === 'publicado').map((x) => ({ ...x, quiz: { ...x.quiz, questions: x.quiz.questions.map((q) => ({ ...q, correct: -1 })) } })),
+  }
+}
+
+/** E-mail confirmado, cadastro em andamento: além do público, o nome dos treinadores de cada entidade para a escolha. */
+export function signupDb(db: Db): Db {
+  const pub = publicDb(db)
+  const open = new Set(pub.institutions.map((i) => i.id))
+  const coaches = db.vinculos.filter((v) => v.kind === 'treinador' && v.status === 'ativo' && open.has(v.institutionId) && db.people.some((p) => p.id === v.personId && p.status === 'ativo'))
+  const ids = new Set(coaches.map((v) => v.personId))
+  return {
+    ...pub,
+    vinculos: coaches.map((v) => ({ id: v.id, personId: v.personId, kind: v.kind, institutionId: v.institutionId, status: v.status, start: '', history: [] })),
+    people: db.people.filter((p) => ids.has(p.id)).map((p) => ({ id: p.id, name: p.name, avatarHue: p.avatarHue, cblpId: '', status: 'ativo', statusHistory: [], createdAt: '', birth: '', email: '', phone: '', city: '', uf: '' })),
   }
 }
 
@@ -24,13 +37,15 @@ export function visibleDb(db: Db, userId: string, actingInstitutionId?: string):
   const wards = P.wardsOf(c)
   const me = [userId, ...wards]
   const managesCourses = P.canManageCourses(c)
+  const own = new Set(P.ownInstitutions(db, userId).map((i) => i.id))
 
   const vinculos = staff ? db.vinculos : db.vinculos.filter((v) => me.includes(v.personId) || v.coachId === userId || (P.has(c, 8, 9) && inScope(v.institutionId)))
   const guardianships = staff ? db.guardianships : db.guardianships.filter((g) => g.holderId === userId || me.includes(g.subjectId))
   const representations = staff ? db.representations : db.representations.filter((r) => r.personId === userId || inScope(r.institutionId))
-  const documents = db.documents.filter((d) => P.canViewDocument(c, d))
+  // Quem não pode abrir o arquivo recebe só o tipo e se foi conferido.
+  const documents = db.documents.flatMap((d) => P.canViewDocument(c, d) ? [d] : P.canSeeDocumentStatus(c, d) ? [{ id: d.id, ownerKind: d.ownerKind, ownerId: d.ownerId, type: d.type, status: d.status, validUntil: d.validUntil, required: d.required, versions: [], redacted: true }] : [])
   const demands = db.demands
-    .filter((d) => (staff ? true : P.canViewDemand(c, d) && !(d.flow === 'gestao' && !d.recipientId)))
+    .filter((d) => P.canViewDemand(c, d) && (staff || !(d.flow === 'gestao' && !d.recipientId)))
     .map((d) => (P.canSeeInternalNotes(c) ? d : { ...d, events: d.events.filter((e) => e.visibility !== 'interna') }))
   const plans = db.plans.filter((p) => p.coachId === userId || p.athleteIds.some((a) => P.canViewTraining(c, a)))
   const planIds = new Set(plans.map((p) => p.id))
@@ -47,6 +62,13 @@ export function visibleDb(db: Db, userId: string, actingInstitutionId?: string):
   const myName = db.people.find((p) => p.id === userId)?.name
   const audit = staff ? db.audit : db.audit.filter((a) => a.actorId === userId || (myName && a.target === myName) || (P.has(c, 8, 9) && inScope(a.actingInstitutionId)))
   const imports = staff ? db.imports : P.canImport(c) ? db.imports.filter((r) => inScope(r.institutionId)) : []
+
+  const consents = db.consents.filter((x) => staff || me.includes(x.personId) || x.signer?.personId === userId || (P.representedInstitutions(db, userId).some((i) => i.id === x.institutionId)))
+  const accessLog = P.canSeeAccessLog(c) ? db.accessLog : db.accessLog.filter((a) => a.actorId === userId || (a.ownerKind === 'pessoa' && me.includes(a.ownerId)))
+  const messages = db.messages.filter((m) => P.canSeeThread(c, m.parties))
+  const attendances = db.attendances.filter((a) => a.professionalId === userId || me.includes(a.athleteId))
+  // Pedido de inscrição ainda não aceito só aparece para quem participa dele; inscrições e resultados são públicos no app.
+  const entries = db.entries.filter((e) => staff || e.status === 'inscrita' || me.includes(e.personId) || P.canEnter(c, e.personId, db.competitions.find((x) => x.id === e.competitionId)?.level ?? 'estadual'))
 
   // Pessoas: ficha completa para si, quem representa e a equipe interna; ficha resumida para quem o usuário
   // acompanha (vínculos no âmbito, praticantes do treinador); só nome para quem apenas aparece num registro.
@@ -65,22 +87,36 @@ export function visibleDb(db: Db, userId: string, actingInstitutionId?: string):
   announcements.forEach((a) => ref(a.authorId))
   courses.forEach((x) => { ref(x.authorId); x.instructorIds.forEach(ref) })
   audit.forEach((a) => ref(a.actorId))
+  messages.forEach((m) => { ref(m.from); m.parties.forEach((k) => k.startsWith('pessoa:') && ref(k.slice(7))) })
+  attendances.forEach((a) => { ref(a.professionalId); ref(a.athleteId) })
+  accessLog.forEach((a) => ref(a.actorId))
+  // Inscrições, resultados e escalas de arbitragem são públicos dentro do app: só o nome acompanha.
+  entries.forEach((e) => ref(e.personId))
+  db.competitions.forEach((x) => x.referees.forEach((r) => ref(r.personId)))
+  P.sidesOf(c).forEach((side) => { if (!side.startsWith('setor:')) P.contactsFor(c, side).forEach((k) => k.key.startsWith('pessoa:') && ref(k.key.slice(7))) })
   db.grants.forEach((g) => { if (g.status === 'ativo' && (g.profile === 1 || g.profile === 2)) ref(g.personId) }) // equipe para encaminhamentos
 
   const stub = (p: Person, level: 'summary' | 'name'): Person => ({
     id: p.id, name: p.name, avatarHue: p.avatarHue, cblpId: level === 'summary' ? p.cblpId : '',
     status: level === 'summary' ? p.status : 'ativo', statusHistory: [], createdAt: '', birth: level === 'summary' ? p.birth : '',
     email: '', phone: '', city: level === 'summary' ? p.city : '', uf: level === 'summary' ? p.uf : '',
-    bodyweightCategory: level === 'summary' ? p.bodyweightCategory : undefined, ageCategory: level === 'summary' ? p.ageCategory : undefined,
+    bodyweightCategory: level === 'summary' ? p.bodyweightCategory : undefined, gender: level === 'summary' ? p.gender : undefined, weight: level === 'summary' ? p.weight : undefined, photo: level === 'summary' ? p.photo : undefined,
     specialty: p.specialty, refereeLevel: level === 'summary' ? p.refereeLevel : undefined,
   })
-  const people = db.people.flatMap((p) => full.has(p.id) ? [p] : summary.has(p.id) ? [stub(p, 'summary')] : named.has(p.id) ? [stub(p, 'name')] : [])
+  // Dados de identificação dos funcionários da CBLP: só Gestor, Secretaria e Jurídico.
+  const hr = P.isGestor(c) || P.inSector(c, P.SETOR.secretaria, P.SETOR.juridico)
+  const whole = (p: Person): Person => (hr || p.id === userId || !P.isStaffPerson(db, p.id) ? p : { ...p, cpf: undefined, rg: undefined, rgIssuer: undefined, passport: undefined, parent1: undefined, parent2: undefined, address: undefined, zip: undefined, emergency: undefined })
+  const people = db.people.flatMap((p) => full.has(p.id) ? [whole(p)] : summary.has(p.id) ? [stub(p, 'summary')] : named.has(p.id) ? [stub(p, 'name')] : [])
   const peopleIds = new Set(people.map((p) => p.id))
   const grants = staff ? db.grants : db.grants.filter((g) => full.has(g.personId) || ((summary.has(g.personId) || named.has(g.personId)) && g.status === 'ativo')).filter((g) => peopleIds.has(g.personId))
 
+  // CNPJ, representante legal e documentação só para a equipe e para quem representa (ou está acima da) instituição.
+  const institutions = staff ? db.institutions : db.institutions.map((i) => (inScope(i.id) || own.has(i.id) ? i : { ...i, cnpj: undefined, legalRep: undefined, data: undefined, history: undefined, checklist: undefined, address: undefined, zip: undefined }))
+
   return {
-    people, grants, institutions: db.institutions, representations, vinculos, guardianships, documents,
+    people, grants, institutions, representations, vinculos, guardianships, documents,
     sectors: db.sectors, demandTypes: db.demandTypes, demands, notifications, announcements, exercises: db.exercises,
     plans, sessions, executions, courses, enrollments, certificates, audit: audit.slice(0, 500), imports,
+    consents, accessLog: accessLog.slice(0, 500), competitions: db.competitions, entries, messages, attendances,
   }
 }

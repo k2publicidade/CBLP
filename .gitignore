@@ -14,3 +14,4 @@ playwright-report
 coverage
 app-cblp.html
 dist-demo
+api/_app.mjs

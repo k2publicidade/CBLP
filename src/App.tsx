@@ -6,6 +6,10 @@ import { useCtx, useNav, useRoute } from './nav'
 import { renderRoute } from './routes'
 import { Toaster } from './ui'
 import { Login } from './screens/auth'
+import { PortaoTermos, usePendingTerms } from './screens/cadastro/Aceites'
+import { DesktopShell } from './shell/Desktop'
+import { useDesktop } from './ui/useDesktop'
+import { Abertura, LogoMark } from './ui/Logo'
 import { cx, ago } from './data/util'
 import type { Route } from './data/types'
 
@@ -16,8 +20,8 @@ const TAB_OF: Partial<Record<Route['name'], string>> = {
   demandas: 'demandas', demanda: 'demandas', 'nova-demanda': 'demandas',
   treinos: 'treinos', sessao: 'treinos', 'registrar-execucao': 'treinos', execucao: 'treinos', 'atleta-treino': 'treinos', plano: 'treinos', 'novo-plano': 'treinos', exercicios: 'treinos',
   cursos: 'cursos', curso: 'cursos', aula: 'cursos', avaliacao: 'cursos', certificado: 'cursos',
-  gestao: 'gestao', cadastros: 'gestao', pessoa: 'gestao', instituicoes: 'gestao', instituicao: 'gestao', importacao: 'gestao', comunicados: 'gestao', 'novo-comunicado': 'gestao', auditoria: 'gestao', indicadores: 'gestao', 'gestao-cursos': 'gestao', 'editar-curso': 'gestao',
-  conta: 'conta', contexto: 'conta', privacidade: 'conta', mais: 'conta',
+  gestao: 'gestao', cadastros: 'gestao', pessoa: 'gestao', instituicoes: 'gestao', instituicao: 'gestao', importacao: 'gestao', comunicados: 'gestao', 'novo-comunicado': 'gestao', auditoria: 'gestao', indicadores: 'gestao', 'gestao-cursos': 'gestao', 'editar-curso': 'gestao', equipe: 'gestao', acessos: 'gestao',
+  conta: 'conta', contexto: 'conta', privacidade: 'conta', mais: 'conta', aceites: 'conta', termo: 'conta',
 }
 
 function useThemeAttr() {
@@ -52,8 +56,8 @@ function TabBar() {
   const active = TAB_OF[route.name] ?? 'home'
   const unread = c.db.demands.filter((d) => (d.recipientId === c.userId && d.status === 'aguardando_complemento') || (d.authorId === c.userId && d.status === 'aguardando_complemento' && d.flow === 'atendimento')).length
   return (
-    <nav className="pad-x shrink-0 border-t border-line bg-surface/95 backdrop-blur" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }} aria-label="Navegação principal">
-      <ul className="flex">
+    <nav className="pad-x shrink-0 border-t border-line bg-surface" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }} aria-label="Navegação principal">
+      <ul className="mx-auto flex max-w-[640px]">
         {tabs.map((t) => {
           const Icon = TAB_ICON[t.key]
           const on = active === t.key
@@ -80,6 +84,7 @@ export default function App() {
   const userId = useApp((s) => s.userId)
   const exists = useApp((s) => s.db.people.some((p) => p.id === s.userId))
   const route = useRoute()
+  const gate = usePendingTerms()
   const tick = useApp((s) => s.tickVideos)
   const stackLen = useNav((s) => s.stack.length)
 
@@ -114,24 +119,28 @@ export default function App() {
     if (location.hash === '#verificar' && userId) useNav.getState().reset({ name: 'verificar' })
   }, [userId])
 
+  const desktop = useDesktop()
+  const inside = userId && exists
+  const screen = gate && route.name !== 'termo' ? <PortaoTermos personId={gate.personId} kinds={gate.kinds} /> : renderRoute(route)
   return (
-    <div className="flex h-full w-full justify-center bg-bg sm:bg-surface-2 sm:py-6">
-      <div className="relative flex h-full w-full max-w-[480px] flex-col overflow-hidden bg-bg sm:rounded-[28px] sm:border sm:border-line sm:shadow-card">
-        {mode === 'server' && booting ? (
-          <div className="grid h-full place-items-center bg-brand text-brand-ink" role="status" aria-label="Carregando">
-            <svg viewBox="0 0 120 48" className="h-10 w-24 animate-pulse" aria-hidden><rect x="6" y="21" width="108" height="6" rx="2" fill="var(--gold)" /><rect x="18" y="6" width="10" height="36" rx="3" fill="currentColor" /><rect x="92" y="6" width="10" height="36" rx="3" fill="currentColor" /></svg>
-          </div>
-        ) : !userId || !exists ? (
-          <Login />
-        ) : (
-          <>
-            <OfflineBar />
-            <main key={`${route.name}-${stackLen}`} className="relative min-h-0 flex-1">{renderRoute(route)}</main>
-            <TabBar />
-          </>
-        )}
-        <Toaster />
-      </div>
+    <div className="relative flex h-full w-full flex-col overflow-hidden bg-bg">
+      {mode === 'server' && booting ? (
+        <div className="grid h-full place-items-center bg-brand text-brand-ink" role="status" aria-label="Carregando"><LogoMark className="h-20 w-[84px] animate-pulse" /></div>
+      ) : !inside ? (
+        <Login />
+      ) : gate && route.name !== 'termo' ? (
+        <main className="relative min-h-0 flex-1">{screen}</main>
+      ) : desktop ? (
+        <DesktopShell><main key={`${route.name}-${stackLen}`} className="relative min-h-0 flex-1">{screen}</main></DesktopShell>
+      ) : (
+        <>
+          <OfflineBar />
+          <main key={`${route.name}-${stackLen}`} className="relative min-h-0 flex-1">{screen}</main>
+          <TabBar />
+        </>
+      )}
+      {inside && <Abertura />}
+      <Toaster />
     </div>
   )
 }

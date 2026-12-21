@@ -1,3 +1,5 @@
+import { LogoMark } from '../../ui/Logo'
+import { Textura } from '../auth/Layout'
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import { Award, Copy, ShieldCheck, Ban, PenLine, Lock } from 'lucide-react'
@@ -37,7 +39,7 @@ export function CertificadoView({ id }: { id: string }) {
   }
 
   return (
-    <Screen title="Certificado" back
+    <Screen title="Certificado" back layout="narrow"
       footer={
         <div className="flex flex-col gap-2">
           <Button full size="lg" icon={<ShieldCheck size={18} />} onClick={() => go({ name: 'verificar', code: cert.code })}>Conferir autenticidade</Button>
@@ -55,19 +57,17 @@ export function CertificadoView({ id }: { id: string }) {
       {/* Documento com aparência fixa (papel), igual nos dois temas. */}
       <div className="relative overflow-hidden rounded-2xl border shadow-card" style={{ background: '#FFFFFF', color: '#0E1A2E', borderColor: '#E8B23A' }}>
         <div className="h-2" style={{ background: 'linear-gradient(90deg, #0B1E3A 0 70%, #E8B23A 70%)' }} />
-        <svg className="pointer-events-none absolute -right-16 -top-10 opacity-[.07]" width="220" height="220" viewBox="0 0 100 100" aria-hidden>
-          <circle cx="50" cy="50" r="48" fill="#0B1E3A" /><circle cx="50" cy="50" r="30" fill="#FFFFFF" /><circle cx="50" cy="50" r="10" fill="#0B1E3A" />
-        </svg>
+        <Textura className="pointer-events-none absolute -right-20 -top-16 w-[260px] text-[#0B1E3A] opacity-[.07]" />
         <div className={`relative flex flex-col gap-4 p-5 ${invalid ? 'opacity-50' : ''}`}>
           <div className="flex items-center gap-2">
-            <span className="grid size-9 place-items-center rounded-lg" style={{ background: '#0B1E3A', color: '#E8B23A' }}><Award size={20} /></span>
+            <span className="grid h-12 w-[52px] place-items-center rounded-lg text-white" style={{ background: '#0B1E3A' }}><LogoMark className="h-9 w-[38px]" /></span>
             <div className="leading-tight">
-              <div className="font-display text-[15px] font-bold tracking-wide">CBLP</div>
-              <div className="text-[11px]" style={{ color: '#56647B' }}>Confederação Brasileira de Levantamento de Pesos</div>
+              <div className="font-display text-[19px] font-bold tracking-wide">CBLP</div>
+              <div className="text-[12px]" style={{ color: '#56647B' }}>Confederação Brasileira de Levantamento de Pesos</div>
             </div>
           </div>
           <div>
-            <div className="text-[11px] font-semibold uppercase tracking-[.14em]" style={{ color: '#A9560A' }}>Certificado de conclusão</div>
+            <div className="text-[14px] font-semibold" style={{ color: '#A9560A' }}>Certificado de conclusão</div>
             <p className="mt-2 text-[14px] leading-relaxed" style={{ color: '#3B4A60' }}>Certificamos que</p>
             <div className="font-display text-[28px] font-bold leading-tight">{person?.name}</div>
             <p className="mt-1 text-[14px] leading-relaxed" style={{ color: '#3B4A60' }}>

@@ -40,7 +40,7 @@ npm run ver:android
 Abre uma janela com o tamanho, o toque e o navegador de cada aparelho. O `ver:iphone` usa o
 WebKit, o mesmo motor do Safari no iOS: é o jeito mais fiel de testar o iPhone sem um Mac.
 
-## 3. Testes automáticos nos 4 aparelhos
+## 3. Testes automáticos nos 4 aparelhos e no computador
 
 ```powershell
 npm run test:mobile

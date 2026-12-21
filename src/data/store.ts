@@ -1,12 +1,12 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware'
 import type {
-  Announcement, Certificate, Course, DemandEvent, DemandFlow, DemandStatus, DocumentRec, Execution, Person, Plan, PlanItem,
-  Priority, ProfileId, Route, Session, Situacao, VideoUpload, Vinculo, ImportReport,
+  Announcement, Certificate, Course, DemandEvent, DemandFlow, DemandStatus, DocumentRec, Execution, Plan, PlanItem,
+  Priority, Route, Session, Situacao, VideoUpload,
 } from './types'
 import { uid } from './util'
 import { type Db, seedDb, emptyDb } from './db'
-import { apply, Forbidden, Invalid, type ActionName, type ActionArgs, type ActionResult } from '../domain/actions'
+import { apply, expireRegistrations, Forbidden, Invalid, type ActionName, type ActionArgs, type ActionResult, type SignupArgs } from '../domain/actions'
 import { api, ApiError, SERVER_MODE } from './backend'
 
 export type { Db }
@@ -44,20 +44,21 @@ export interface AppState {
   markRead: (id: string) => void
   markAllRead: () => void
 
+  /** Executa uma regra do domínio. Devolve false se foi recusada (a mensagem já aparece na tela). */
+  act: <N extends ActionName>(name: N, args: ActionArgs<N>) => Exclude<ActionResult<N>, void> | true | false
+  /** Como `act`, mas espera o servidor: para ações que dependem de dados que o aparelho não tem. */
+  actServer: <N extends ActionName>(name: N, args: ActionArgs<N>) => Promise<boolean>
+
   // Fase 1
-  signup: (p: { name: string; birth: string; email: string; phone: string; city: string; uf: string; cpf?: string; profile: ProfileId; institutionId: string; coachId?: string; category?: string; guardian?: { name: string; email: string; relation: string } }) => string
-  updatePerson: (id: string, patch: Partial<Person>, needsReview: boolean, fieldsLabel: string) => void
-  setPersonStatus: (id: string, to: Situacao, reason?: string) => void
-  createInstitution: (a: ActionArgs<'createInstitution'>) => string
-  setInstitutionStatus: (id: string, to: Situacao, reason?: string, affiliationUntil?: string) => void
-  invitePerson: (a: ActionArgs<'invitePerson'>) => string
-  requestVinculo: (v: { personId: string; kind: Vinculo['kind']; institutionId: string; coachId?: string; category?: string; transferFromId?: string }) => void
-  setVinculoStatus: (id: string, to: Situacao, reason?: string) => void
-  grantRole: (personId: string, profile: ProfileId, institutionId: string, sectorId?: string) => void
-  setGrantStatus: (grantId: string, to: Situacao, reason?: string) => void
-  upsertDocument: (d: { docId?: string; ownerKind: DocumentRec['ownerKind']; ownerId: string; type: string; fileName: string; size: number; fileId?: string; validUntil?: string; restricted?: boolean; note?: string }) => string
-  reviewDocument: (docId: string, to: DocumentRec['status'], note?: string) => void
-  importBatch: (r: Omit<ImportReport, 'id' | 'at' | 'by'>, newPeople: { name: string; birth: string; email: string; category?: string }[]) => void
+  signup: (p: SignupArgs) => string
+  createInstitution: (a: Omit<ActionArgs<'createInstitution'>, 'id'>) => string
+  invitePerson: (a: Omit<ActionArgs<'invitePerson'>, 'id'>) => string
+  requestVinculo: (v: ActionArgs<'requestVinculo'>) => boolean
+  setVinculoStatus: (id: string, to: Situacao, reason?: string) => boolean
+  setGrantStatus: (grantId: string, to: Situacao, reason?: string) => boolean
+  upsertDocument: (d: Omit<ActionArgs<'upsertDocument'>, 'id'>) => string
+  reviewDocument: (docId: string, to: DocumentRec['status'], note?: string) => boolean
+  importBatch: (r: ActionArgs<'importBatch'>['report'], newPeople: ActionArgs<'importBatch'>['people']) => void
 
   // Fase 2
   createDemand: (d: { flow: DemandFlow; type: string; subject: string; description: string; priority: Priority; recipients?: string[]; assigneeId?: string; sectorId?: string; attachment?: { fileName: string; size: number; fileId?: string } }) => string
@@ -96,7 +97,7 @@ const safeStorage: StateStorage = {
 }
 
 /** Ações que só fazem sentido com o servidor respondendo (o resultado depende de dados que o aparelho não tem). */
-const SERVER_ONLY: ActionName[] = ['submitQuiz', 'signup']
+const SERVER_ONLY: ActionName[] = ['submitQuiz', 'signup', 'proposeLink']
 
 export const useApp = create<AppState>()(persist((set, get) => {
   const ctx = () => ({ userId: get().userId ?? '', actingInstitutionId: get().actingInstitutionId, online: get().online, now: new Date().toISOString(), uid })
@@ -108,18 +109,20 @@ export const useApp = create<AppState>()(persist((set, get) => {
 
   async function send(name: ActionName, args: unknown, actingInstitutionId?: string) {
     const r = await api.action(name, args, { actingInstitutionId, online: true })
-    set({ db: r.db, lastSyncAt: r.serverTime })
+    set({ db: r.db, lastSyncAt: r.serverTime, ...(r.userId === null ? { userId: null, actingInstitutionId: undefined } : {}) })
     return r.result
   }
 
   /** Executa uma ação: aplica no aparelho (resposta imediata) e, em modo servidor, confirma na API. */
+  let refused = false
   function run<N extends ActionName>(name: N, args: ActionArgs<N>): ActionResult<N> | undefined {
     let result: ActionResult<N> | undefined
+    refused = false
     try {
       const r = apply(get().db, ctx(), name, args)
       set({ db: r.db })
       result = r.result
-    } catch (e) { fail(e); return undefined }
+    } catch (e) { refused = true; fail(e); return undefined }
     if (get().mode === 'server') {
       if (!get().online) {
         set((s) => ({ outbox: [...s.outbox, { id: uid('ob'), name, args, actingInstitutionId: s.actingInstitutionId }] }))
@@ -131,6 +134,19 @@ export const useApp = create<AppState>()(persist((set, get) => {
       }
     }
     return result
+  }
+
+  const act = <N extends ActionName>(name: N, args: ActionArgs<N>) => {
+    const r = run(name, args)
+    return (refused ? false : r === undefined || r === null ? true : r) as Exclude<ActionResult<N>, void> | true | false
+  }
+
+  /** Demonstração: o "sistema" marca como vencidos os registros com validade no passado (no servidor isso roda a cada consulta). */
+  const expire = () => {
+    if (get().mode !== 'demo') return
+    const db = { ...get().db }
+    expireRegistrations(db, ctx())
+    if ((Object.keys(db) as (keyof Db)[]).some((k) => db[k] !== get().db[k])) set({ db })
   }
 
   async function flushOutbox() {
@@ -158,7 +174,14 @@ export const useApp = create<AppState>()(persist((set, get) => {
     outbox: [],
     booting: SERVER_MODE,
 
+    act,
+    actServer: async (name, args) => {
+      if (get().mode === 'demo') return act(name, args) !== false
+      try { await send(name, args, get().actingInstitutionId); return true } catch (e) { fail(e); return false }
+    },
+
     login: (personId) => {
+      expire()
       set({ userId: personId, actingInstitutionId: undefined, seenOnboarding: true })
       run('log', { action: 'Entrou no aplicativo', target: get().db.people.find((p) => p.id === personId)?.name ?? '' })
     },
@@ -172,7 +195,7 @@ export const useApp = create<AppState>()(persist((set, get) => {
       if (get().mode !== 'server') return
       try {
         const s = await api.state()
-        set({ userId: s.userId, db: s.userId ? s.db : emptyDb(), lastSyncAt: s.serverTime, booting: false, online: true })
+        set({ userId: s.userId, db: s.db, lastSyncAt: s.serverTime, booting: false, online: true })
         if (s.userId && get().outbox.length) await flushOutbox()
       } catch (e) {
         set({ booting: false })
@@ -182,7 +205,7 @@ export const useApp = create<AppState>()(persist((set, get) => {
     setActing: (institutionId) => {
       const prev = get().actingInstitutionId
       set({ actingInstitutionId: institutionId })
-      if (run('setActing', { institutionId }) === undefined && institutionId) set({ actingInstitutionId: prev })
+      if (act('setActing', { institutionId }) === false) set({ actingInstitutionId: prev })
     },
     setOnline: (online) => {
       set({ online })
@@ -208,21 +231,18 @@ export const useApp = create<AppState>()(persist((set, get) => {
     signup: (p) => {
       const id = uid('p')
       if (get().mode === 'server') return id // no modo servidor o cadastro passa pela verificação de e-mail (tela de criar conta)
-      const r = run('signup', { ...p, id })
-      if (r) set({ userId: r, actingInstitutionId: undefined, seenOnboarding: true })
-      return r ?? ''
+      const r = act('signup', { ...p, id })
+      if (typeof r !== 'string') return ''
+      set({ userId: r, actingInstitutionId: undefined, seenOnboarding: true })
+      return r
     },
-    updatePerson: (id, patch, _needsReview, fieldsLabel) => { run('updatePerson', { id, patch: patch as Record<string, string>, fieldsLabel }) },
-    setPersonStatus: (id, to, reason) => { run('setPersonStatus', { id, to, reason }) },
     createInstitution: (a) => run('createInstitution', { ...a, id: uid('i') }) ?? '',
-    setInstitutionStatus: (id, to, reason, affiliationUntil) => { run('setInstitutionStatus', { id, to, reason, affiliationUntil }) },
     invitePerson: (a) => run('invitePerson', { ...a, id: uid('p') }) ?? '',
-    requestVinculo: (v) => { run('requestVinculo', v) },
-    setVinculoStatus: (id, to, reason) => { run('setVinculoStatus', { id, to, reason }) },
-    grantRole: (personId, profile, institutionId, sectorId) => { run('grantRole', { personId, profile, institutionId, sectorId }) },
-    setGrantStatus: (grantId, to, reason) => { run('setGrantStatus', { grantId, to, reason }) },
+    requestVinculo: (v) => act('requestVinculo', v) !== false,
+    setVinculoStatus: (id, to, reason) => act('setVinculoStatus', { id, to, reason }) !== false,
+    setGrantStatus: (grantId, to, reason) => act('setGrantStatus', { grantId, to, reason }) !== false,
     upsertDocument: (d) => run('upsertDocument', { ...d, id: d.docId ? undefined : uid('doc') }) ?? '',
-    reviewDocument: (docId, to, note) => { run('reviewDocument', { docId, to, note }) },
+    reviewDocument: (docId, to, note) => act('reviewDocument', { docId, to, note }) !== false,
     importBatch: (report, people) => { run('importBatch', { report, people }) },
 
     // ---------------- Fase 2 ----------------
@@ -271,7 +291,7 @@ export const useApp = create<AppState>()(persist((set, get) => {
     saveCourse: (course) => { run('saveCourse', { course }) },
   }
 }, {
-  name: SERVER_MODE ? 'cblp-app-server-v1' : 'cblp-app-v1',
+  name: SERVER_MODE ? 'cblp-app-server-v2' : 'cblp-app-v2',
   storage: createJSONStorage(() => safeStorage),
   // Em modo servidor guardamos no aparelho só o necessário para uso sem conexão (dados do próprio usuário, já filtrados pelo servidor).
   partialize: (s) => ({ db: s.db, userId: s.userId, actingInstitutionId: s.actingInstitutionId, online: s.online, theme: s.theme, seenOnboarding: s.seenOnboarding, lastSyncAt: s.lastSyncAt, outbox: s.outbox }),

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Award, Clock, GraduationCap, Settings2, Lock, PlayCircle, Hourglass } from 'lucide-react'
 import { useCtx, useGo } from '../../nav'
 import { canManageCourses, profilesOf, wardsOf } from '../../data/permissions'
-import { Screen, Section, Segmented, Card, List, Row, Pill, Empty, Progress, Ring, Button } from '../../ui'
+import { Screen, Section, Segmented, Card, List, Row, Pill, Empty, Grid, Progress, Ring, Button } from '../../ui'
 import { ProfileTag, personName } from '../../ui/domain'
 import { Cover, DeliveryPill, courseProgress, nextLesson, allLessons } from './shared'
 import { date, firstName } from '../../data/util'
@@ -40,12 +40,12 @@ export function Cursos({ tab }: { tab?: string }) {
             const nl = nextLesson(resume.co, resume.e)
             const pr = courseProgress(resume.co, resume.e)
             return (
-              <Card pad={false} className="overflow-hidden" onClick={() => nl && go({ name: 'aula', courseId: resume.co.id, lessonId: nl.id })}>
+              <Card pad={false} className="overflow-hidden lg:flex lg:[&>:first-child]:h-auto lg:[&>:first-child]:w-[320px] lg:[&>:last-child]:flex-1" onClick={() => nl && go({ name: 'aula', courseId: resume.co.id, lessonId: nl.id })}>
                 <Cover hue={resume.co.coverHue} className="h-24" />
                 <div className="flex items-center gap-3 p-4">
                   <Ring value={pr} />
                   <div className="min-w-0 flex-1">
-                    <div className="eyebrow">Continue de onde parou</div>
+                    <div className="text-[13px] font-semibold text-muted">Continue de onde parou</div>
                     <div className="mt-0.5 font-display text-[18px] font-semibold leading-tight">{resume.co.title}</div>
                     {nl && <div className="mt-0.5 truncate text-[13px] text-muted">Próxima: {nl.title}</div>}
                   </div>
@@ -96,7 +96,7 @@ export function Cursos({ tab }: { tab?: string }) {
       )}
 
       {t === 'catalogo' && (
-        <div className="flex flex-col gap-3">
+        <Grid cols={3}>
           {catalog.map((co) => {
             const ok = eligible(co) || staff
             const en = ens.find((e) => e.courseId === co.id)
@@ -123,7 +123,7 @@ export function Cursos({ tab }: { tab?: string }) {
               </Card>
             )
           })}
-        </div>
+        </Grid>
       )}
 
       {t === 'certificados' && (

@@ -1,31 +1,34 @@
 // Login sem senha: código de 6 dígitos enviado ao e-mail cadastrado. Sessão em cookie assinado (HttpOnly).
+// Os códigos ficam no banco (só o hash), então funcionam com várias instâncias do servidor.
 import crypto from 'node:crypto'
 import nodemailer from 'nodemailer'
 import { config, isDevMail } from './config'
+import type { Storage } from './storage'
 
 const CODE_TTL = 10 * 60_000
 const MAX_TRIES = 5
-const codes = new Map<string, { hash: string; exp: number; tries: number; sentAt: number }>()
+const RESEND_MS = 45_000
 
 const h = (s: string) => crypto.createHmac('sha256', config.sessionSecret).update(s).digest('base64url')
 
-export function issueCode(email: string): { code: string; wait?: number } {
+export async function issueCode(st: Storage, email: string): Promise<{ code: string; wait?: number }> {
   const key = email.toLowerCase()
-  const prev = codes.get(key)
-  if (prev && !config.testMode && Date.now() - prev.sentAt < 45_000) return { code: '', wait: Math.ceil((45_000 - (Date.now() - prev.sentAt)) / 1000) }
+  const prev = await st.codeGet(key)
+  if (prev && !config.testMode && Date.now() - prev.sentAt < RESEND_MS) return { code: '', wait: Math.ceil((RESEND_MS - (Date.now() - prev.sentAt)) / 1000) }
   const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0')
-  codes.set(key, { hash: h(`${key}:${code}`), exp: Date.now() + CODE_TTL, tries: 0, sentAt: Date.now() })
+  await st.codeSet(key, { hash: h(`${key}:${code}`), expiresAt: Date.now() + CODE_TTL, tries: 0, sentAt: Date.now() })
   return { code }
 }
 
-export function checkCode(email: string, code: string): 'ok' | 'invalid' | 'expired' | 'locked' {
+export async function checkCode(st: Storage, email: string, code: string): Promise<'ok' | 'invalid' | 'expired' | 'locked'> {
   const key = email.toLowerCase()
-  const rec = codes.get(key)
-  if (!rec || Date.now() > rec.exp) { codes.delete(key); return 'expired' }
-  if (rec.tries >= MAX_TRIES) return 'locked'
-  rec.tries++
-  const ok = crypto.timingSafeEqual(Buffer.from(rec.hash), Buffer.from(h(`${key}:${String(code).trim()}`)))
-  if (ok) { codes.delete(key); return 'ok' }
+  // A tentativa é contada antes de conferir, numa operação só: chamadas simultâneas não ganham tentativas extras.
+  const rec = await st.codeTake(key, MAX_TRIES)
+  if (!rec) return (await st.codeGet(key)) ? 'locked' : 'expired'
+  if (Date.now() > rec.expiresAt) { await st.codeDelete(key, rec.hash); return 'expired' }
+  const a = Buffer.from(rec.hash), b = Buffer.from(h(`${key}:${String(code).trim()}`))
+  // O código vale uma vez: só quem consegue apagá-lo entra.
+  if (a.length === b.length && crypto.timingSafeEqual(a, b)) return (await st.codeDelete(key, rec.hash)) ? 'ok' : 'expired'
   return rec.tries >= MAX_TRIES ? 'locked' : 'invalid'
 }
 
@@ -51,7 +54,9 @@ export function signSession(p: SessionPayload): string {
 export function readSession(token?: string): SessionPayload | null {
   if (!token) return null
   const [body, sig] = token.split('.')
-  if (!body || !sig || sig.length !== h(body).length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(h(body)))) return null
+  if (!body || !sig) return null
+  const a = Buffer.from(sig), b = Buffer.from(h(body))
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null
   try {
     const p = JSON.parse(Buffer.from(body, 'base64url').toString()) as SessionPayload
     return p.exp > Date.now() ? p : null

@@ -1,14 +1,21 @@
 import { useMemo, useState } from 'react'
-import { Users, Building2, Upload, Megaphone, BarChart3, ScrollText, GraduationCap, Download, Copy, AlertTriangle, CheckCircle2, XCircle, FileWarning, Lock, Send, ArrowRightLeft, ShieldCheck, Plus, Info, SearchX } from 'lucide-react'
+import { Users, Building2, Upload, Megaphone, BarChart3, ScrollText, GraduationCap, Download, Copy, AlertTriangle, Eye, Lock, MessageCircle, Network, Send, ShieldCheck, Plus, Info, SearchX, Trophy } from 'lucide-react'
 import { useApp } from '../../data/store'
 import { useCtx, useGo, useNav } from '../../nav'
-import { activeGrants, allGrants, canGrantRoles, canImport, canReviewRegistrations, canSendAnnouncements, canViewDocument, canViewPerson, has, isStaff, profilesOf, representedInstitutions, scopeInstitutionIds, canManageCourses, type Ctx } from '../../data/permissions'
+import { activeGrants, allGrants, canImport, canReviewRegistrations, canSendAnnouncements, canSeeAccessLog, canSeeDocumentStatus, canViewPerson, has, isStaff, profilesOf, representedInstitutions, scopeInstitutionIds, canManageCourses, type Ctx } from '../../data/permissions'
 import { INSTITUTION_TYPE, PROFILES, SITUACAO, UFS } from '../../data/labels'
-import type { Person, ProfileId, Situacao, DocumentRec } from '../../data/types'
-import { Avatar, Banner, Button, Card, Checkbox, Chips, ConfirmSheet, Empty, Field, Input, KV, List, Pill, Row, Screen, Section, Segmented, Select, Sheet, Stat, Textarea, Timeline, Search } from '../../ui'
+import type { Person, ProfileId, Route, Situacao, DocumentRec } from '../../data/types'
+import { Avatar, Banner, Button, Card, Checkbox, Chips, ConfirmSheet, Empty, Field, Grid, Input, KV, List, Pill, Row, Screen, Section, Segmented, Select, Sheet, Stat, Textarea, Table, Timeline, Search } from '../../ui'
+import { useDesktop } from '../../ui/useDesktop'
 import { DocPill, ProfileTag, SituacaoPill, personName, instName, PersonAvatar } from '../../ui/domain'
-import { DocRow, KIND_LABEL, VinculoCard } from '../cadastro'
+import { linkConfirmed } from '../../domain/cadastro'
+import { CargoFields, cargoOk } from './Ficha'
+import { NoAccess, dupOf } from './shared'
 import { age, ago, bytes, cx, date, dateTime, daysUntil, downloadText, maskCpf, normalize, pct, similarity, toCsv } from '../../data/util'
+
+export { PessoaView, InstituicaoView } from './Ficha'
+export { Equipe } from './Equipe'
+export { Acessos } from './Acessos'
 
 function scopeLabel(c: Ctx) {
   const s = scopeInstitutionIds(c)
@@ -23,41 +30,51 @@ function inScope(c: Ctx, p: Person) {
   return c.db.vinculos.some((v) => v.personId === p.id && s.includes(v.institutionId)) || c.db.representations.some((r) => r.personId === p.id && s.includes(r.institutionId))
 }
 
-function NoAccess({ title }: { title: string }) {
-  return <Screen title={title} back><Empty icon={<Lock />} title="Acesso restrito" text="Esta área é liberada conforme o perfil e a instituição. Fale com a gestão se precisar de acesso." /></Screen>
-}
-
 // ---------------- Hub ----------------
 
 export function Gestao() {
+  const desktop = useDesktop()
   const c = useCtx()
   const go = useGo()
   if (!isStaff(c) && !has(c, 8, 9)) return <NoAccess title="Gestão" />
   const people = c.db.people.filter((p) => inScope(c, p))
   const scope = scopeInstitutionIds(c)
-  const pendingPeople = people.filter((p) => p.status === 'pendente' || p.status === 'complementacao')
+  const pendingPeople = people.filter((p) => p.status === 'pendente' || p.status === 'em_analise')
+  const pendingI = c.db.institutions.filter((i) => (i.status === 'pendente' || i.status === 'em_analise') && (scope === 'all' || scope.includes(i.id)))
   const pendingV = c.db.vinculos.filter((v) => v.status === 'pendente' && (scope === 'all' || scope.includes(v.institutionId)))
-  const docs = c.db.documents.filter((d) => d.status === 'em_analise' && canViewDocument(c, d) && (d.ownerKind === 'pessoa' ? people.some((p) => p.id === d.ownerId) : scope === 'all' || scope.includes(d.ownerId)))
+  const docs = c.db.documents.filter((d) => d.status === 'em_analise' && canSeeDocumentStatus(c, d) && (d.ownerKind === 'pessoa' ? people.some((p) => p.id === d.ownerId) : scope === 'all' || scope.includes(d.ownerId)))
   const open = c.db.demands.filter((d) => d.status !== 'concluida' && d.status !== 'cancelada' && !(d.flow === 'gestao' && !d.recipientId) && (isStaff(c) || (d.actingInstitutionId && scope !== 'all' && scope.includes(d.actingInstitutionId))))
   const late = open.filter((d) => daysUntil(d.dueAt) < 0 && !d.slaPaused)
+  const areas: { ok: boolean; icon: typeof Users; title: string; sub: string; to: Route; n?: number }[] = [
+    { ok: true, icon: Users, title: 'Cadastros e vínculos', sub: 'Busca, análise, duplicidades e exportação', to: { name: 'cadastros' } },
+    { ok: true, icon: Building2, title: 'Instituições', sub: 'Federações, clubes, associações e núcleos', to: { name: 'instituicoes' }, n: pendingI.length },
+    { ok: true, icon: Trophy, title: 'Competições', sub: 'Inscrições, convocação, escala e resultados', to: { name: 'competicoes' } },
+    { ok: true, icon: MessageCircle, title: 'Mensagens', sub: 'Conversas com filiados, setores e instituições', to: { name: 'mensagens' } },
+    { ok: isStaff(c), icon: Network, title: 'Equipe e setores', sub: 'Organograma, cargos e responsáveis', to: { name: 'equipe' } },
+    { ok: canImport(c), icon: Upload, title: 'Importação em lote', sub: 'Planilha com prévia e relatório', to: { name: 'importacao' } },
+    { ok: canSendAnnouncements(c), icon: Megaphone, title: 'Comunicados', sub: 'Envio segmentado com confirmação de leitura', to: { name: 'comunicados' } },
+    { ok: true, icon: BarChart3, title: 'Indicadores', sub: 'Solicitações, prazos e conclusões', to: { name: 'indicadores' } },
+    { ok: canManageCourses(c), icon: GraduationCap, title: 'Cursos', sub: 'Publicação, matrículas e relatórios', to: { name: 'gestao-cursos' } },
+    { ok: true, icon: ScrollText, title: 'Auditoria', sub: 'Quem fez o quê, quando e em qual contexto', to: { name: 'auditoria' } },
+    { ok: canSeeAccessLog(c), icon: Eye, title: 'Acessos a documentos', sub: 'Quem abriu, enviou ou conferiu cada documento', to: { name: 'acessos' } },
+  ].filter((x) => x.ok) as never
   return (
     <Screen title="Gestão" subtitle={scopeLabel(c)}>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-4">
         <Stat label="Cadastros para analisar" value={pendingPeople.length} onClick={() => go({ name: 'cadastros' })} />
         <Stat label="Vínculos pendentes" value={pendingV.length} onClick={() => go({ name: 'cadastros' })} />
         <Stat label="Documentos em análise" value={docs.length} onClick={() => go({ name: 'cadastros' })} />
         <Stat label="Demandas vencidas" value={late.length} tone={late.length ? 'danger' : undefined} sub={`${open.length} em aberto`} onClick={() => useNav.getState().reset({ name: 'demandas', tab: 'todas' })} />
       </div>
       <Section title="Áreas">
-        <List>
-          <Row icon={<Users size={18} />} title="Cadastros e vínculos" subtitle="Busca, análise, duplicidades e exportação" onClick={() => go({ name: 'cadastros' })} />
-          <Row icon={<Building2 size={18} />} title="Instituições" subtitle="Federações, clubes, associações e núcleos" onClick={() => go({ name: 'instituicoes' })} />
-          {canImport(c) && <Row icon={<Upload size={18} />} title="Importação em lote" subtitle="Planilha com prévia e relatório" onClick={() => go({ name: 'importacao' })} />}
-          {canSendAnnouncements(c) && <Row icon={<Megaphone size={18} />} title="Comunicados" subtitle="Envio segmentado com confirmação de leitura" onClick={() => go({ name: 'comunicados' })} />}
-          <Row icon={<BarChart3 size={18} />} title="Indicadores" subtitle="Solicitações, prazos e conclusões" onClick={() => go({ name: 'indicadores' })} />
-          {canManageCourses(c) && <Row icon={<GraduationCap size={18} />} title="Cursos" subtitle="Publicação, matrículas e relatórios" onClick={() => go({ name: 'gestao-cursos' })} />}
-          <Row icon={<ScrollText size={18} />} title="Auditoria" subtitle="Quem fez o quê, quando e em qual contexto" onClick={() => go({ name: 'auditoria' })} />
-        </List>
+        {desktop ? (
+          <Grid cols={3}>{areas.map((x) => (
+            <Card key={x.title} onClick={() => go(x.to)} className="flex items-start gap-4">
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary"><x.icon size={21} /></span>
+              <span className="min-w-0 flex-1"><span className="block font-display text-[19px] font-semibold leading-tight">{x.title}</span><span className="mt-1 block text-[13.5px] leading-snug text-muted">{x.sub}</span>{!!x.n && <Pill tone="warn" className="mt-2">{x.n} para analisar</Pill>}</span>
+            </Card>
+          ))}</Grid>
+        ) : <List>{areas.map((x) => <Row key={x.title} icon={<x.icon size={18} />} title={x.title} subtitle={x.sub} trailing={x.n ? <Pill tone="warn">{x.n} para analisar</Pill> : undefined} onClick={() => go(x.to)} />)}</List>}
       </Section>
       {!isStaff(c) && <p className="text-[12.5px] text-muted">A federação vê os registros do seu âmbito. Informações individuais restritas, como saúde e treinos, não ficam disponíveis por padrão.</p>}
     </Screen>
@@ -67,11 +84,12 @@ export function Gestao() {
 // ---------------- Cadastros ----------------
 
 export function Cadastros() {
+  const desktop = useDesktop()
   const c = useCtx()
   const go = useGo()
   const toast = useApp((s) => s.toast)
   const log = useApp((s) => s.log)
-  const [tab, setTab] = useState<'analisar' | 'todos'>('analisar')
+  const [tab, setTab] = useState<'analisar' | 'vinculo' | 'exigencia' | 'vencido' | 'todos'>(canReviewRegistrations(c) ? 'analisar' : isStaff(c) ? 'todos' : 'vinculo')
   const [q, setQ] = useState('')
   const [profile, setProfile] = useState('')
   const [inst, setInst] = useState('')
@@ -84,8 +102,16 @@ export function Cadastros() {
   const scope = scopeInstitutionIds(c)
   const insts = c.db.institutions.filter((i) => scope === 'all' || scope.includes(i.id))
   const base = c.db.people.filter((p) => inScope(c, p) && canViewPerson(c, p.id))
-  const review = base.filter((p) => p.status === 'pendente' || p.status === 'complementacao' || c.db.vinculos.some((v) => v.personId === p.id && v.status === 'pendente') || c.db.documents.some((d) => d.ownerId === p.id && d.status === 'em_analise'))
-  const list = (tab === 'analisar' ? review : base).filter((p) => {
+  const docsOf = (p: Person) => c.db.documents.filter((d) => d.ownerId === p.id && d.status === 'em_analise').length
+  const groups = {
+    // Prontos para a Secretaria: vínculo confirmado, em análise ou com documento novo para conferir.
+    analisar: base.filter((p) => p.status === 'em_analise' || (p.status === 'pendente' && linkConfirmed(c.db, p.id)) || ((p.status === 'ativo' || p.status === 'vencido') && docsOf(p) > 0)),
+    vinculo: base.filter((p) => c.db.vinculos.some((v) => v.personId === p.id && v.status === 'pendente')),
+    exigencia: base.filter((p) => p.status === 'complementacao'),
+    vencido: base.filter((p) => p.status === 'vencido' || p.status === 'suspenso'),
+    todos: base,
+  }
+  const list = groups[tab].filter((p) => {
     if (q && !normalize(`${p.name} ${p.cblpId} ${p.email}`).includes(normalize(q))) return false
     if (profile && !allGrants(c.db, p.id).some((g) => g.profile === Number(profile))) return false
     if (inst && !c.db.vinculos.some((v) => v.personId === p.id && v.institutionId === inst) && !c.db.grants.some((g) => g.personId === p.id && g.institutionId === inst)) return false
@@ -93,7 +119,6 @@ export function Cadastros() {
     if (sit && p.status !== sit) return false
     return true
   })
-  const dupOf = (p: Person) => c.db.people.find((o) => o.id !== p.id && (similarity(o.name, p.name) >= 0.66 || (o.birth === p.birth && o.phone === p.phone)))
   const exportCsv = () => {
     const rows = list.map((p) => ({ matricula: p.cblpId, nome: p.name, situacao: SITUACAO[p.status].label, perfis: profilesOf(c.db, p.id).join(','), uf: p.uf, municipio: p.city, instituicoes: [...new Set(c.db.vinculos.filter((v) => v.personId === p.id && v.status === 'ativo').map((v) => instName(v.institutionId)))].join(', ') }))
     const text = toCsv(rows)
@@ -105,22 +130,37 @@ export function Cadastros() {
     <Screen title="Cadastros" back subtitle={scopeLabel(c)} actions={<Button variant="ghost" size="sm" icon={<Download size={16} />} onClick={exportCsv}>CSV</Button>}
       footer={podeConvidar ? <Button full variant="secondary" icon={<Plus size={18} />} onClick={() => setConvite(true)}>Convidar pessoa</Button> : undefined}>
       <ConvidarSheet open={convite} onClose={() => setConvite(false)} />
-      <Segmented value={tab} onChange={setTab} options={[{ value: 'analisar', label: `Para analisar · ${review.length}` }, { value: 'todos', label: `Todos · ${base.length}` }]} />
+      <Chips value={tab} onChange={setTab} options={[{ value: 'analisar', label: 'Para analisar', count: groups.analisar.length }, { value: 'vinculo', label: 'Vínculo a confirmar', count: groups.vinculo.length }, { value: 'exigencia', label: 'Com exigência', count: groups.exigencia.length }, { value: 'vencido', label: 'Vencidos e suspensos', count: groups.vencido.length }, { value: 'todos', label: 'Todos', count: base.length }]} />
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-center [&>:first-child]:xl:w-[340px]">
       <Search value={q} onChange={setQ} placeholder="Buscar por nome, matrícula ou e-mail" />
-      <div className="grid grid-cols-2 gap-2">
-        <Select aria-label="Perfil" value={profile} onChange={(e) => setProfile(e.target.value)} className="!h-10 !text-[14px]"><option value="">Todos os perfis</option>{Object.entries(PROFILES).map(([k, v]) => <option key={k} value={k}>{k} · {v.short}</option>)}</Select>
-        <Select aria-label="Situação" value={sit} onChange={(e) => setSit(e.target.value)} className="!h-10 !text-[14px]"><option value="">Toda situação</option>{Object.entries(SITUACAO).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</Select>
-        <Select aria-label="Instituição" value={inst} onChange={(e) => setInst(e.target.value)} className="!h-10 !text-[14px]"><option value="">Toda instituição</option>{insts.map((i) => <option key={i.id} value={i.id}>{i.shortName}</option>)}</Select>
-        <Select aria-label="UF" value={uf} onChange={(e) => setUf(e.target.value)} className="!h-10 !text-[14px]"><option value="">Todas as UFs</option>{UFS.map((u) => <option key={u}>{u}</option>)}</Select>
+      <div className="grid grid-cols-2 gap-2 xl:flex-1 lg:grid-cols-4">
+        <Select aria-label="Perfil" value={profile} onChange={(e) => setProfile(e.target.value)} className="!h-10 lg:!h-11 !text-[14px]"><option value="">Todos os perfis</option>{Object.entries(PROFILES).map(([k, v]) => <option key={k} value={k}>{k} · {v.short}</option>)}</Select>
+        <Select aria-label="Situação" value={sit} onChange={(e) => setSit(e.target.value)} className="!h-10 lg:!h-11 !text-[14px]"><option value="">Toda situação</option>{Object.entries(SITUACAO).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</Select>
+        <Select aria-label="Instituição" value={inst} onChange={(e) => setInst(e.target.value)} className="!h-10 lg:!h-11 !text-[14px]"><option value="">Toda instituição</option>{insts.map((i) => <option key={i.id} value={i.id}>{i.shortName}</option>)}</Select>
+        <Select aria-label="UF" value={uf} onChange={(e) => setUf(e.target.value)} className="!h-10 lg:!h-11 !text-[14px]"><option value="">Todas as UFs</option>{UFS.map((u) => <option key={u}>{u}</option>)}</Select>
+      </div>
       </div>
       <div className="text-[13px] text-muted tnum">{list.length} resultado(s)</div>
-      {list.length ? (
+      {list.length && desktop ? (
+        <Table label="Cadastros" rows={list} rowKey={(p) => p.id} onRow={(p) => go({ name: 'pessoa', id: p.id })} columns={[
+          { head: 'Nome', cell: (p) => <div className="flex items-center gap-3"><Avatar name={p.name} hue={p.avatarHue} photo={p.photo} size={38} /><div className="min-w-0"><div className="font-semibold leading-snug">{p.name}</div><div className="font-mono text-[12px] text-muted">{p.cblpId}</div></div></div> },
+          { head: 'Perfil', cell: (p) => { const on = profilesOf(c.db, p.id), ask = allGrants(c.db, p.id)[0]; return on.length ? <div className="flex flex-wrap gap-1">{on.map((x) => <ProfileTag key={x} p={x} muted />)}</div> : <span className="text-[13px] text-muted">{ask ? `Pediu ${PROFILES[ask.profile].short}` : 'Responsável legal'}</span> } },
+          { head: 'Instituição', cell: (p) => <span className="text-[13.5px]">{[...new Set(c.db.vinculos.filter((v) => v.personId === p.id && v.status !== 'inativo' && v.status !== 'rejeitado').map((v) => instName(v.institutionId)))].join(', ') || '—'}</span> },
+          { head: 'Município', cell: (p) => <span className="whitespace-nowrap text-[13.5px]">{p.city ? `${p.city}/${p.uf}` : '—'}</span> },
+          { head: 'Situação', cell: (p) => <SituacaoPill s={p.status} /> },
+          { head: 'Pendências', cell: (p) => {
+            const pv = c.db.vinculos.filter((v) => v.personId === p.id && v.status === 'pendente').length, pd = docsOf(p)
+            const dup = isStaff(c) && dupOf(c.db, p)
+            return pv || pd || dup ? <div className="flex flex-wrap gap-1">{pv > 0 && <Pill tone="info">{pv} vínculo(s)</Pill>}{pd > 0 && <Pill tone="info">{pd} documento(s)</Pill>}{dup && <Pill tone="warn"><AlertTriangle size={12} />Possível duplicidade</Pill>}</div> : <span className="text-muted">—</span>
+          } },
+        ]} />
+      ) : list.length ? (
         <List>{list.map((p) => {
-          const dup = dupOf(p)
+          const dup = isStaff(c) ? dupOf(c.db, p) : undefined
           const pv = c.db.vinculos.filter((v) => v.personId === p.id && v.status === 'pendente').length
           const pd = c.db.documents.filter((d) => d.ownerId === p.id && d.status === 'em_analise').length
           return (
-            <Row key={p.id} leading={<Avatar name={p.name} hue={p.avatarHue} size={40} />} title={p.name} subtitle={`${p.cblpId} · ${p.city || '—'}/${p.uf}`} onClick={() => go({ name: 'pessoa', id: p.id })}
+            <Row key={p.id} leading={<Avatar name={p.name} hue={p.avatarHue} photo={p.photo} size={40} />} title={p.name} subtitle={[p.cblpId, p.city && `${p.city}/${p.uf}`, !profilesOf(c.db, p.id).length && allGrants(c.db, p.id)[0] && `pediu ${PROFILES[allGrants(c.db, p.id)[0].profile].short}`].filter(Boolean).join(' · ')} onClick={() => go({ name: 'pessoa', id: p.id })}
               meta={<>
                 <SituacaoPill s={p.status} />
                 {profilesOf(c.db, p.id).map((x) => <ProfileTag key={x} p={x} muted />)}
@@ -144,143 +184,23 @@ function ConvidarSheet({ open, onClose }: { open: boolean; onClose: () => void }
   const s = useApp()
   const go = useGo()
   const gestor = has(c, 1)
-  const [f, setF] = useState({ name: '', email: '', profile: (gestor ? 2 : 5) as ProfileId, institutionId: c.db.institutions.find((i) => i.type === 'confederacao')?.id ?? '', sectorId: 's_atend', role: '' })
+  const [f, setF] = useState({ name: '', email: '', profile: (gestor ? 2 : 5) as ProfileId, institutionId: '', sector: 's_sec', cargo: '', data: {} as Record<string, string>, role: '' })
   const set = (k: keyof typeof f, v: string | number) => setF((x) => ({ ...x, [k]: v }))
   const profiles = (Object.keys(PROFILES).map(Number) as ProfileId[]).filter((p) => gestor || (p !== 1 && p !== 2))
+  const cblp = c.db.institutions.find((i) => i.type === 'confederacao')?.id ?? ''
+  const insts = c.db.institutions.filter((i) => i.status === 'ativo' && i.type !== 'confederacao' && (f.profile === 8 || f.profile === 6 ? i.type === 'federacao' : f.profile === 7 || i.type !== 'federacao'))
+  const inst = f.profile <= 2 ? cblp : insts.some((i) => i.id === f.institutionId) ? f.institutionId : ''
+  const ok = f.name.trim().split(' ').length >= 2 && /^\S+@\S+\.\S+$/.test(f.email) && !!inst && cargoOk(f.profile, f.cargo, f.data)
   return (
-    <Sheet open={open} onClose={onClose} title="Convidar pessoa" description="A conta é criada ativa com a função escolhida. A pessoa entra com o código enviado ao e-mail informado."
-      footer={<Button full disabled={f.name.trim().split(' ').length < 2 || !/^\S+@\S+\.\S+$/.test(f.email)} onClick={() => { const id = s.invitePerson({ ...f, sectorId: f.profile === 2 ? f.sectorId : undefined, role: f.role || undefined }); if (id) { s.toast('Convite registrado. A pessoa já pode entrar com o e-mail.'); onClose(); go({ name: 'pessoa', id }) } }}>Convidar</Button>}>
+    <Sheet open={open} onClose={onClose} title="Convidar pessoa" description="A pessoa entra com o código enviado ao e-mail e completa os próprios dados e documentos. A Secretaria confere antes de aprovar."
+      footer={<Button full disabled={!ok} onClick={() => { const id = s.invitePerson({ name: f.name, email: f.email, profile: f.profile, institutionId: inst, sectorId: f.profile === 2 ? f.sector : undefined, cargo: f.cargo || undefined, data: f.data, role: f.role || undefined }); if (id) { s.toast('Convite registrado. A pessoa já pode entrar com o e-mail.'); onClose(); go({ name: 'pessoa', id }) } }}>Convidar</Button>}>
       <Field label="Nome completo" htmlFor="cv-name"><Input id="cv-name" value={f.name} onChange={(e) => set('name', e.target.value)} /></Field>
       <Field label="E-mail" htmlFor="cv-email"><Input id="cv-email" type="email" value={f.email} onChange={(e) => set('email', e.target.value)} /></Field>
-      <Field label="Função" htmlFor="cv-prof"><Select id="cv-prof" value={f.profile} onChange={(e) => set('profile', Number(e.target.value))}>{profiles.map((p) => <option key={p} value={p}>{p} · {PROFILES[p].name}</option>)}</Select></Field>
-      <Field label="Instituição" htmlFor="cv-inst"><Select id="cv-inst" value={f.institutionId} onChange={(e) => set('institutionId', e.target.value)}>{c.db.institutions.map((i) => <option key={i.id} value={i.id}>{i.shortName}</option>)}</Select></Field>
-      {f.profile === 2 && <Field label="Setor" htmlFor="cv-sector"><Select id="cv-sector" value={f.sectorId} onChange={(e) => set('sectorId', e.target.value)}>{c.db.sectors.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></Field>}
+      <Field label="Perfil" htmlFor="cv-prof"><Select id="cv-prof" value={f.profile} onChange={(e) => setF({ ...f, profile: Number(e.target.value) as ProfileId, data: {}, cargo: '' })}>{profiles.map((p) => <option key={p} value={p}>{p} · {PROFILES[p].name}</option>)}</Select></Field>
+      {f.profile > 2 && <Field label="Instituição" htmlFor="cv-inst"><Select id="cv-inst" value={inst} onChange={(e) => set('institutionId', e.target.value)}><option value="">Escolha</option>{insts.map((i) => <option key={i.id} value={i.id}>{i.shortName}</option>)}</Select></Field>}
+      <CargoFields id="cv" profile={f.profile} sector={f.sector} cargo={f.cargo} data={f.data} set={(x) => setF((o) => ({ ...o, ...x }))} />
       {(f.profile === 8 || f.profile === 9) && <Field label="Cargo na instituição" htmlFor="cv-role" optional><Input id="cv-role" value={f.role} onChange={(e) => set('role', e.target.value)} placeholder="Ex.: Presidente" /></Field>}
     </Sheet>
-  )
-}
-
-// ---------------- Ficha da pessoa ----------------
-
-export function PessoaView({ id }: { id: string }) {
-  const c = useCtx()
-  const go = useGo()
-  const s = useApp()
-  const p = c.db.people.find((x) => x.id === id)
-  const [action, setAction] = useState<null | { kind: 'status'; to: Situacao } | { kind: 'vinc'; vid: string; to: Situacao } | { kind: 'doc'; docId: string; to: 'aprovado' | 'rejeitado' } | { kind: 'revoke'; gid: string }>(null)
-  const [grantOpen, setGrantOpen] = useState(false)
-  const [dupOpen, setDupOpen] = useState(false)
-  const [g, setG] = useState({ profile: 2 as ProfileId, inst: 'i_cblp', sector: 's_atend' })
-  if (!p || !canViewPerson(c, p.id) || !(isStaff(c) || has(c, 8, 9))) return <NoAccess title="Cadastro" />
-  const review = canReviewRegistrations(c)
-  const scope = scopeInstitutionIds(c)
-  const canManageV = (instId: string) => review || (scope !== 'all' && scope.includes(instId) && c.db.representations.some((r) => r.personId === c.userId && r.powers.includes('gerir_vinculos')))
-  const grants = allGrants(c.db, p.id)
-  const vincs = c.db.vinculos.filter((v) => v.personId === p.id)
-  const docs = c.db.documents.filter((d) => d.ownerKind === 'pessoa' && d.ownerId === p.id)
-  const dup = c.db.people.find((o) => o.id !== p.id && (similarity(o.name, p.name) >= 0.66 || (o.birth === p.birth && o.phone === p.phone)))
-  const guardians = c.db.guardianships.filter((x) => x.subjectId === p.id && x.kind === 'responsavel')
-  const minor = age(p.birth) < 18
-
-  const statusActions: { to: Situacao; label: string; tone?: 'danger' }[] = p.status === 'ativo' ? [{ to: 'suspenso', label: 'Suspender', tone: 'danger' }, { to: 'inativo', label: 'Inativar', tone: 'danger' }]
-    : p.status === 'suspenso' || p.status === 'inativo' ? [{ to: 'ativo', label: 'Reativar' }]
-    : [{ to: 'ativo', label: 'Aprovar cadastro' }, { to: 'complementacao', label: 'Pedir complemento' }, { to: 'rejeitado', label: 'Rejeitar', tone: 'danger' }]
-
-  return (
-    <Screen title={p.name} back eyebrow={p.cblpId}
-      footer={review && statusActions.length ? <div className="flex gap-2">{statusActions.map((a, i) => <Button key={a.to} full variant={a.tone === 'danger' ? 'secondary' : i === 0 ? 'primary' : 'secondary'} className={a.tone === 'danger' ? '!text-danger' : ''} onClick={() => setAction({ kind: 'status', to: a.to })}>{a.label}</Button>)}</div> : undefined}>
-      <div className="flex items-center gap-3">
-        <Avatar name={p.name} hue={p.avatarHue} size={56} />
-        <div className="min-w-0 flex-1"><SituacaoPill s={p.status} /><div className="mt-1 flex flex-wrap gap-1">{profilesOf(c.db, p.id).map((x) => <ProfileTag key={x} p={x} />)}</div></div>
-      </div>
-      {dup && (
-        <Banner tone="warn" title="Possível duplicidade" action={<Button size="sm" variant="secondary" onClick={() => setDupOpen(true)}>Comparar cadastros</Button>}>
-          Parecido com {dup.name} ({dup.cblpId}, {SITUACAO[dup.status].label.toLowerCase()}). Cadastros nunca são unidos automaticamente.
-        </Banner>
-      )}
-      {minor && <Banner tone={guardians.length ? 'info' : 'warn'} title={`Menor de idade · ${age(p.birth)} anos`}>{guardians.length ? `Responsável: ${guardians.map((x) => `${personName(x.holderId)} (${x.relation})`).join(', ')}` : 'Sem responsável identificado. A ativação exige a autorização do responsável.'}</Banner>}
-
-      <Section title="Dados">
-        <KV items={[['Nascimento', `${date(p.birth)} · ${age(p.birth)} anos`], ['CPF', maskCpf(p.cpf)], ['Município', `${p.city || '—'}/${p.uf}`], ['Contato', isStaff(c) ? `${p.email} · ${p.phone || '—'}` : 'Restrito à CBLP'], ['Conta criada', date(p.createdAt)], ['Consentimento LGPD', p.lgpdConsentAt ? date(p.lgpdConsentAt) : 'Pendente']]} />
-      </Section>
-
-      <Section title="Funções" action={canGrantRoles(c) ? <Button variant="ghost" size="sm" icon={<Plus size={15} />} onClick={() => setGrantOpen(true)}>Conceder</Button> : undefined} hint={canGrantRoles(c) ? 'Perfis 1 e 2 só são concedidos pela gestão.' : undefined}>
-        <List>{grants.length ? grants.map((x) => (
-          <Row key={x.id} leading={<span className="grid size-9 place-items-center rounded-xl bg-primary-soft font-display text-[17px] font-bold text-primary">{x.profile}</span>}
-            title={PROFILES[x.profile].name} subtitle={[instName(x.institutionId), x.sectorId && c.db.sectors.find((k) => k.id === x.sectorId)?.name, `desde ${date(x.start)}`].filter(Boolean).join(' · ')}
-            trailing={<div className="flex flex-col items-end gap-1"><SituacaoPill s={x.status} />{canGrantRoles(c) && x.status === 'ativo' && x.personId !== c.userId && <button className="text-[12.5px] font-semibold text-danger" onClick={() => setAction({ kind: 'revoke', gid: x.id })}>Revogar</button>}</div>} />
-        )) : <Row title="Sem funções principais" subtitle="Conta de responsável legal" />}</List>
-      </Section>
-
-      <Section title="Vínculos" hint="Transferências encerram o vínculo anterior e revogam o acesso do treinador antigo.">
-        {vincs.map((v) => (
-          <VinculoCard key={v.id} v={v} actions={canManageV(v.institutionId) ? (
-            v.status === 'pendente' || v.status === 'complementacao' ? <>
-              <Button size="sm" onClick={() => setAction({ kind: 'vinc', vid: v.id, to: 'ativo' })}>{v.originVinculoId ? 'Aprovar transferência' : 'Aprovar'}</Button>
-              <Button size="sm" variant="secondary" onClick={() => setAction({ kind: 'vinc', vid: v.id, to: 'complementacao' })}>Pedir complemento</Button>
-              <Button size="sm" variant="secondary" className="!text-danger" onClick={() => setAction({ kind: 'vinc', vid: v.id, to: 'rejeitado' })}>Rejeitar</Button>
-            </> : v.status === 'ativo' ? <Button size="sm" variant="secondary" className="!text-danger" onClick={() => setAction({ kind: 'vinc', vid: v.id, to: 'inativo' })}>Encerrar vínculo</Button> : undefined
-          ) : undefined} />
-        ))}
-        {!vincs.length && <Empty icon={<ArrowRightLeft />} title="Sem vínculos" />}
-      </Section>
-
-      <Section title="Documentos">
-        <List>{docs.length ? docs.map((d) => canViewDocument(c, d) ? (
-          <Row key={d.id} icon={d.restricted ? <Lock size={17} /> : <FileWarning size={17} />} title={d.type} subtitle={d.versions.length ? `${d.versions.at(-1)!.fileName} · v${d.versions.at(-1)!.v} · ${bytes(d.versions.at(-1)!.size)}` : 'Não enviado'}
-            meta={<><DocPill s={d.status} />{d.validUntil && <span className="text-[12px] text-muted">até {date(d.validUntil)}</span>}</>}
-            trailing={review && d.status === 'em_analise' ? <div className="flex gap-1"><button aria-label="Aprovar documento" className="grid size-9 place-items-center rounded-lg bg-ok-soft text-ok" onClick={() => setAction({ kind: 'doc', docId: d.id, to: 'aprovado' })}><CheckCircle2 size={18} /></button><button aria-label="Rejeitar documento" className="grid size-9 place-items-center rounded-lg bg-danger-soft text-danger" onClick={() => setAction({ kind: 'doc', docId: d.id, to: 'rejeitado' })}><XCircle size={18} /></button></div> : undefined} />
-        ) : <Row key={d.id} icon={<Lock size={17} />} title={d.type} subtitle="Documento restrito — sem permissão para visualizar" meta={<DocPill s={d.status} />} />) : <Row title="Nenhum documento" />}</List>
-      </Section>
-
-      <Section title="Histórico da situação">
-        <Timeline items={[...p.statusHistory].reverse().map((h, i) => ({ id: String(i), title: SITUACAO[h.to].label, text: [h.reason, `por ${personName(h.by)}`].filter(Boolean).join(' · '), at: dateTime(h.at) }))} />
-      </Section>
-
-      {isStaff(c) && <Button variant="secondary" icon={<Send size={17} />} onClick={() => go({ name: 'nova-demanda', flow: 'gestao', recipientId: p.id })}>Enviar pedido a esta pessoa</Button>}
-
-      <ConfirmSheet open={action?.kind === 'status'} onClose={() => setAction(null)}
-        title={action?.kind === 'status' ? ({ ativo: 'Aprovar cadastro?', complementacao: 'Pedir complemento', rejeitado: 'Rejeitar cadastro', suspenso: 'Suspender cadastro', inativo: 'Inativar cadastro', pendente: '' } as Record<Situacao, string>)[action.to] : ''}
-        description={action?.kind === 'status' && action.to === 'ativo' ? 'As funções e vínculos pendentes desta pessoa serão ativados. A carteirinha é liberada.' : 'A pessoa é avisada pelo app. A carteirinha reflete a nova situação.'}
-        confirmLabel="Confirmar" tone={action?.kind === 'status' && action.to !== 'ativo' && action.to !== 'complementacao' ? 'danger' : 'primary'}
-        reason={action?.kind === 'status' && action.to !== 'ativo' ? { label: action.to === 'complementacao' ? 'O que falta' : 'Motivo', required: true, placeholder: action.to === 'complementacao' ? 'Ex.: enviar atestado médico com data legível.' : '' } : { label: 'Observação' }}
-        onConfirm={(r) => { if (action?.kind === 'status') { s.setPersonStatus(p.id, action.to, r || undefined); s.toast('Situação atualizada') } }} />
-      <ConfirmSheet open={action?.kind === 'vinc'} onClose={() => setAction(null)} title={action?.kind === 'vinc' ? (action.to === 'ativo' ? 'Aprovar vínculo?' : action.to === 'inativo' ? 'Encerrar vínculo?' : action.to === 'rejeitado' ? 'Rejeitar vínculo' : 'Pedir complemento') : ''}
-        description={action?.kind === 'vinc' && action.to === 'inativo' ? 'O vínculo vai para o histórico. O treinador perde o acesso aos treinos, inclusive os dados guardados no aparelho.' : undefined}
-        confirmLabel="Confirmar" tone={action?.kind === 'vinc' && (action.to === 'inativo' || action.to === 'rejeitado') ? 'danger' : 'primary'}
-        reason={action?.kind === 'vinc' && action.to !== 'ativo' ? { label: 'Motivo', required: true } : undefined}
-        onConfirm={(r) => { if (action?.kind === 'vinc') { s.setVinculoStatus(action.vid, action.to, r || undefined); s.toast('Vínculo atualizado') } }} />
-      <ConfirmSheet open={action?.kind === 'doc'} onClose={() => setAction(null)} title={action?.kind === 'doc' && action.to === 'aprovado' ? 'Aprovar documento?' : 'Rejeitar documento'} confirmLabel="Confirmar" tone={action?.kind === 'doc' && action.to === 'rejeitado' ? 'danger' : 'primary'}
-        reason={action?.kind === 'doc' && action.to === 'rejeitado' ? { label: 'O que precisa ser corrigido', required: true, placeholder: 'Ex.: imagem ilegível, documento vencido.' } : { label: 'Observação' }}
-        onConfirm={(r) => { if (action?.kind === 'doc') { s.reviewDocument(action.docId, action.to, r || undefined); s.toast(action.to === 'aprovado' ? 'Documento aprovado' : 'Documento rejeitado') } }} />
-      <ConfirmSheet open={action?.kind === 'revoke'} onClose={() => setAction(null)} title="Revogar função?" description="O acesso correspondente é encerrado imediatamente. O histórico é mantido." confirmLabel="Revogar" tone="danger" reason={{ label: 'Motivo', required: true }}
-        onConfirm={(r) => { if (action?.kind === 'revoke') { s.setGrantStatus(action.gid, 'inativo', r); s.toast('Função revogada') } }} />
-
-      <Sheet open={grantOpen} onClose={() => setGrantOpen(false)} title="Conceder função" description="A concessão fica registrada com seu nome. Contas administrativas exigem verificação em duas etapas."
-        footer={<Button full onClick={() => { s.grantRole(p.id, g.profile, g.inst, g.profile === 2 ? g.sector : undefined); setGrantOpen(false); s.toast('Função concedida') }}>Conceder</Button>}>
-        <Field label="Perfil" htmlFor="gr-prof"><Select id="gr-prof" value={g.profile} onChange={(e) => setG({ ...g, profile: Number(e.target.value) as ProfileId })}>{Object.entries(PROFILES).map(([k, v]) => <option key={k} value={k}>{k} · {v.name}</option>)}</Select></Field>
-        <Field label="Instituição" htmlFor="gr-inst"><Select id="gr-inst" value={g.inst} onChange={(e) => setG({ ...g, inst: e.target.value })}>{c.db.institutions.map((i) => <option key={i.id} value={i.id}>{i.shortName}</option>)}</Select></Field>
-        {g.profile === 2 && <Field label="Setor" htmlFor="gr-sector"><Select id="gr-sector" value={g.sector} onChange={(e) => setG({ ...g, sector: e.target.value })}>{c.db.sectors.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</Select></Field>}
-      </Sheet>
-
-      <Sheet open={dupOpen} onClose={() => setDupOpen(false)} title="Comparar cadastros" description="Confira os dados lado a lado. A decisão é registrada; nenhum dado é apagado.">
-        {dup && (
-          <>
-            <div className="grid grid-cols-2 gap-2 text-[13px]">
-              {[p, dup].map((x) => (
-                <div key={x.id} className="rounded-xl border border-line p-3">
-                  <div className="font-semibold leading-snug">{x.name}</div><div className="font-mono text-[11.5px] text-muted">{x.cblpId}</div>
-                  <dl className="mt-2 space-y-1.5">{[['Nascimento', date(x.birth)], ['Celular', x.phone || '—'], ['E-mail', x.email], ['Município', `${x.city}/${x.uf}`], ['Situação', SITUACAO[x.status].label], ['Criado', date(x.createdAt)]].map(([k, v]) => <div key={k}><dt className="text-muted">{k}</dt><dd className={cx('font-medium [overflow-wrap:anywhere]', k !== 'Situação' && k !== 'Criado' && k !== 'E-mail' && (x === p ? dup : p)[k === 'Nascimento' ? 'birth' : k === 'Celular' ? 'phone' : 'city'] === (x as Person)[k === 'Nascimento' ? 'birth' : k === 'Celular' ? 'phone' : 'city'] && 'text-warn')}>{v}</dd></div>)}</dl>
-                </div>
-              ))}
-            </div>
-            <p className="text-[12.5px] text-muted">Campos em destaque são iguais nos dois cadastros.</p>
-            <Button full onClick={() => { s.setPersonStatus(p.id, 'rejeitado', `Duplicidade confirmada com ${dup.cblpId}; reativar o cadastro original`); s.setPersonStatus(dup.id, 'pendente', `Reativação solicitada a partir do novo cadastro ${p.cblpId}`); setDupOpen(false); s.toast('Duplicidade registrada: cadastro original enviado para reativação') }}>É a mesma pessoa: reativar o cadastro original</Button>
-            <Button full variant="secondary" onClick={() => { s.log('Marcou como não duplicado', p.name, `Comparado com ${dup.cblpId}`); setDupOpen(false); s.toast('Registrado: não é duplicidade') }}>Não é a mesma pessoa</Button>
-          </>
-        )}
-      </Sheet>
-    </Screen>
   )
 }
 
@@ -320,6 +240,7 @@ function NovaInstituicaoSheet({ open, onClose }: { open: boolean; onClose: () =>
 }
 
 export function Instituicoes() {
+  const desktop = useDesktop()
   const c = useCtx()
   const go = useGo()
   const [type, setType] = useState('todas')
@@ -331,55 +252,21 @@ export function Instituicoes() {
   return (
     <Screen title="Instituições" back subtitle={scopeLabel(c)} footer={podeCriar ? <Button full icon={<Plus size={18} />} onClick={() => setNova(true)}>Nova instituição</Button> : undefined}>
       <NovaInstituicaoSheet open={nova} onClose={() => setNova(false)} />
-      <Search value={q} onChange={setQ} placeholder="Buscar instituição ou município" />
+      <div className="lg:w-[420px]"><Search value={q} onChange={setQ} placeholder="Buscar instituição ou município" /></div>
       <Chips value={type} onChange={setType} options={[{ value: 'todas', label: 'Todas' }, ...(['federacao', 'clube', 'associacao', 'nucleo'] as const).map((t) => ({ value: t, label: INSTITUTION_TYPE[t], count: c.db.institutions.filter((i) => i.type === t && (scope === 'all' || scope.includes(i.id))).length }))]} />
-      <List>{list.map((i) => {
+      {!list.length ? <Empty icon={<SearchX />} title="Nenhuma instituição encontrada" text="Ajuste a busca ou os filtros." /> : desktop ? <Table label="Instituições" rows={list} rowKey={(i) => i.id} onRow={(i) => go({ name: 'instituicao', id: i.id })} columns={[
+        { head: 'Instituição', cell: (i) => <div className="flex items-center gap-3"><span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-primary-soft text-primary">{i.photo ? <img src={i.photo} alt="" className="size-full object-contain" /> : <Building2 size={19} />}</span><div className="min-w-0"><div className="font-semibold leading-snug">{i.shortName}</div><div className="text-[12.5px] text-muted">{i.name}</div></div></div> },
+        { head: 'Tipo', cell: (i) => INSTITUTION_TYPE[i.type] },
+        { head: 'Município', cell: (i) => <span className="whitespace-nowrap">{i.city}/{i.uf}</span> },
+        { head: 'Filiada a', cell: (i) => (i.parentId ? instName(i.parentId) : '—') },
+        { head: 'Vínculos', align: 'right', cell: (i) => c.db.vinculos.filter((v) => v.institutionId === i.id && v.status === 'ativo').length },
+        { head: 'Filiação', cell: (i) => { if (!i.affiliation) return '—'; const left = daysUntil(i.affiliation.validUntil); return <span className={cx('whitespace-nowrap', left <= 30 && 'font-semibold text-warn')}>{left < 0 ? 'Vencida em' : 'Até'} {date(i.affiliation.validUntil)}</span> } },
+        { head: 'Situação', cell: (i) => <SituacaoPill s={i.status} /> },
+      ]} /> : <List>{list.map((i) => {
         const left = i.affiliation ? daysUntil(i.affiliation.validUntil) : null
         return <Row key={i.id} icon={<Building2 size={18} />} title={i.shortName} subtitle={`${INSTITUTION_TYPE[i.type]} · ${i.city}/${i.uf}${i.parentId ? ' · ' + instName(i.parentId) : ''}`} onClick={() => go({ name: 'instituicao', id: i.id })}
           meta={<><SituacaoPill s={i.status} />{left != null && left <= 30 && <Pill tone="warn">Filiação vence em {left} dias</Pill>}<span className="text-[12px] text-muted tnum">{c.db.vinculos.filter((v) => v.institutionId === i.id && v.status === 'ativo').length} vínculos</span></>} />
-      })}</List>
-    </Screen>
-  )
-}
-
-export function InstituicaoView({ id }: { id: string }) {
-  const c = useCtx()
-  const go = useGo()
-  const [open, setOpen] = useState<string | null>(null)
-  const review = useApp((s) => s.reviewDocument)
-  const toast = useApp((s) => s.toast)
-  const [instAction, setInstAction] = useState<null | 'ativo' | 'suspenso'>(null)
-  const scope = scopeInstitutionIds(c)
-  const i = c.db.institutions.find((x) => x.id === id)
-  if (!i || (scope !== 'all' && !scope.includes(id))) return <NoAccess title="Instituição" />
-  const vincs = c.db.vinculos.filter((v) => v.institutionId === id)
-  const docs = c.db.documents.filter((d) => d.ownerKind === 'instituicao' && d.ownerId === id)
-  const reps = c.db.representations.filter((r) => r.institutionId === id)
-  const kids = c.db.institutions.filter((x) => x.parentId === id)
-  const byKind = Object.entries(KIND_LABEL).map(([k, l]) => [l, vincs.filter((v) => v.kind === k && v.status === 'ativo').length] as const).filter(([, n]) => n > 0)
-  return (
-    <Screen title={i.shortName} back eyebrow={INSTITUTION_TYPE[i.type]} subtitle={i.name}
-      footer={canReviewRegistrations(c) && i.type !== 'confederacao' ? (i.status === 'ativo'
-        ? <Button full variant="secondary" className="!text-danger" onClick={() => setInstAction('suspenso')}>Suspender instituição</Button>
-        : <Button full onClick={() => setInstAction('ativo')}>{i.status === 'pendente' ? 'Aprovar filiação' : 'Reativar instituição'}</Button>) : undefined}>
-      <ConfirmSheet open={!!instAction} onClose={() => setInstAction(null)} title={instAction === 'ativo' ? 'Aprovar instituição?' : 'Suspender instituição?'} description={instAction === 'ativo' ? 'A instituição passa a aparecer no cadastro e pode receber vínculos.' : 'Novos vínculos ficam bloqueados. O histórico é mantido.'} confirmLabel="Confirmar" tone={instAction === 'ativo' ? 'primary' : 'danger'} reason={instAction === 'ativo' ? undefined : { label: 'Motivo', required: true }} onConfirm={(r) => { if (instAction) { useApp.getState().setInstitutionStatus(i.id, instAction, r || undefined); toast('Situação atualizada') } }} />
-      <KV items={[['Situação', <SituacaoPill key="s" s={i.status} />], ['CNPJ', i.cnpj ?? 'Não se aplica'], ['Sede', `${i.address ?? i.city}/${i.uf}`], ['Filiada a', i.parentId ? instName(i.parentId) : '—'], ['Filiação', i.affiliation ? `${SITUACAO[i.affiliation.status].label} até ${date(i.affiliation.validUntil)}` : '—'], ['Contato', i.email ?? '—']]} />
-      <Section title="Vínculos ativos">
-        <div className="flex flex-wrap gap-2">{byKind.length ? byKind.map(([l, n]) => <span key={l} className="rounded-xl border border-line bg-surface px-3 py-2 text-[13px]"><b className="font-display text-[18px] tnum">{n}</b> {l}</span>) : <span className="text-[13px] text-muted">Nenhum</span>}</div>
-        <List>{vincs.slice(0, 12).map((v) => <Row key={v.id} leading={<PersonAvatar id={v.personId} size={34} />} title={personName(v.personId)} subtitle={`${KIND_LABEL[v.kind]}${v.category ? ' · ' + v.category : ''}`} trailing={<SituacaoPill s={v.status} />} onClick={canViewPerson(c, v.personId) ? () => go({ name: 'pessoa', id: v.personId }) : undefined} />)}</List>
-      </Section>
-      {kids.length > 0 && <Section title="Entidades filiadas"><List>{kids.map((k) => <Row key={k.id} icon={<Building2 size={18} />} title={k.shortName} subtitle={`${INSTITUTION_TYPE[k.type]} · ${k.city}/${k.uf}`} onClick={() => go({ name: 'instituicao', id: k.id })} />)}</List></Section>}
-      <Section title="Representantes"><List>{reps.length ? reps.map((r) => <Row key={r.id} leading={<PersonAvatar id={r.personId} size={34} />} title={personName(r.personId)} subtitle={`${r.role} · desde ${date(r.start)}`} trailing={<SituacaoPill s={r.status} />} />) : <Row title="Nenhum representante identificado" />}</List></Section>
-      <Section title="Documentos">
-        <List>{docs.length ? docs.map((d) => <DocRow key={d.id} d={d} onOpen={() => setOpen(d.id)} />) : <Row title="Nenhum documento" />}</List>
-      </Section>
-      <Sheet open={!!open} onClose={() => setOpen(null)} title={docs.find((d) => d.id === open)?.type ?? ''}>
-        {(() => { const d = docs.find((x) => x.id === open); if (!d) return null; return <>
-          <div className="flex items-center gap-2"><DocPill s={d.status} /><span className="text-[13px] text-muted">{d.versions.at(-1)?.fileName}</span></div>
-          <List>{[...d.versions].reverse().map((v) => <Row key={v.v} title={`Versão ${v.v} · ${v.fileName}`} subtitle={`${bytes(v.size)} · ${dateTime(v.at)} · ${personName(v.by)}`} />)}</List>
-          {canReviewRegistrations(c) && d.status === 'em_analise' && <div className="flex gap-2"><Button full onClick={() => { review(d.id, 'aprovado'); setOpen(null); toast('Documento aprovado') }}>Aprovar</Button><Button full variant="secondary" className="!text-danger" onClick={() => { review(d.id, 'rejeitado', 'Reenviar documento completo e legível'); setOpen(null); toast('Documento rejeitado') }}>Rejeitar</Button></div>}
-        </> })()}
-      </Sheet>
+      })}</List>}
     </Screen>
   )
 }
@@ -387,10 +274,10 @@ export function InstituicaoView({ id }: { id: string }) {
 // ---------------- Importação em lote ----------------
 
 const SAMPLE_CSV = `nome;nascimento;email;categoria;responsavel
-Gabriel Rocha Lima;2003-02-11;gabriel.rocha@email.com;73 kg;
-Isabela Martins;2009-06-30;isa.martins@email.com;45 kg;Patrícia Martins
-Thiago Pires;2001-12-05;;81 kg;
-Camila Souza Reis;2004-04-11;camila.sr@email.com;55 kg;
+Gabriel Rocha Lima;2003-02-11;gabriel.rocha@email.com;75 kg;
+Isabela Martins;2009-06-30;isa.martins@email.com;49 kg;Patrícia Martins
+Thiago Pires;2001-12-05;;85 kg;
+Camila Souza Reis;2004-04-11;camila.sr@email.com;57 kg;
 Larissa Gomes;2010-03-18;larissa.g@email.com;49 kg;
 ;;sem.nome@email.com;;`
 
@@ -440,7 +327,7 @@ export function Importacao() {
   const tone = (r: ParsedRow['result']) => (r === 'aceito' ? 'ok' : r === 'revisao' ? 'warn' : 'danger') as 'ok' | 'warn' | 'danger'
   const label = { aceito: 'Aceito', revisao: 'Revisão', rejeitado: 'Rejeitado' }
   return (
-    <Screen title="Importação em lote" back subtitle="Inclua participantes por planilha. Nada é gravado antes da sua confirmação."
+    <Screen title="Importação em lote" back subtitle="Inclua participantes por planilha. Nada é gravado antes da sua confirmação." layout="narrow" footerAt="bottom"
       footer={step === 'previa' ? <div className="flex gap-2"><Button variant="secondary" full onClick={() => setStep('entrada')}>Voltar</Button><Button full disabled={!counts.aceito && !counts.revisao} onClick={confirm}>Importar {counts.aceito + counts.revisao}</Button></div> : step === 'entrada' ? <Button full disabled={!parsed.rows.length || !inst} onClick={() => setStep('previa')}>Ver prévia</Button> : <Button full variant="secondary" onClick={() => { setStep('entrada'); setText(''); setReport(null) }}>Nova importação</Button>}>
       {step === 'entrada' && (<>
         <Field label="Instituição de destino" htmlFor="imp-inst"><Select id="imp-inst" value={inst} onChange={(e) => setInst(e.target.value)}>{insts.map((i) => <option key={i.id} value={i.id}>{i.shortName}</option>)}</Select></Field>
@@ -451,12 +338,12 @@ export function Importacao() {
             <Button variant="secondary" size="md" className="!h-10" onClick={() => { setText(SAMPLE_CSV); setFileName('importacao-exemplo.csv') }}>Usar planilha de exemplo</Button>
           </div>
         </Field>
-        <Field label="Ou cole o conteúdo" htmlFor="imp-text"><Textarea id="imp-text" value={text} onChange={(e) => setText(e.target.value)} className="min-h-40 font-mono text-[12.5px]" placeholder={'nome;nascimento;email;categoria\nMaria Silva;2002-05-10;maria@email.com;59 kg'} /></Field>
-        <Banner tone="info" title="Regras da importação">A importação nunca ativa funções privilegiadas nem representações. Os cadastros entram como pendentes de análise. Menores de idade exigem a confirmação do responsável.</Banner>
+        <Field label="Ou cole o conteúdo" htmlFor="imp-text"><Textarea id="imp-text" value={text} onChange={(e) => setText(e.target.value)} className="min-h-40 font-mono text-[12.5px]" placeholder={'nome;nascimento;email;categoria\nMaria Silva;2002-05-10;maria@email.com;61 kg'} /></Field>
+        <Banner tone="info" title="Regras da importação">A importação nunca ativa funções privilegiadas nem representações. Cada pessoa importada completa os dados, envia os documentos e aceita os termos antes da análise da Secretaria. Menores de idade exigem a confirmação do responsável.</Banner>
         {c.db.imports.length > 0 && <Section title="Importações anteriores"><List>{c.db.imports.filter((r) => scope === 'all' || scope.includes(r.institutionId)).map((r) => <Row key={r.id} icon={<Upload size={17} />} title={r.fileName} subtitle={`${instName(r.institutionId)} · ${dateTime(r.at)} · ${personName(r.by)}`} meta={<><Pill tone="ok">{r.accepted} aceitos</Pill><Pill tone="warn">{r.review} revisão</Pill><Pill tone="danger">{r.rejected} rejeitados</Pill></>} />)}</List></Section>}
       </>)}
       {(step === 'previa' || step === 'relatorio') && (<>
-        {step === 'relatorio' && <Banner tone="ok" title="Relatório da importação">{counts.aceito} aceitos e {counts.revisao} em revisão entraram como pendentes de análise. {counts.rejeitado} linha(s) rejeitada(s) não foram gravadas. A equipe de Registro foi avisada.</Banner>}
+        {step === 'relatorio' && <Banner tone="ok" title="Relatório da importação">{counts.aceito} aceitos e {counts.revisao} em revisão entraram com exigência: cada pessoa completa os dados, envia os documentos e aceita os termos. {counts.rejeitado} linha(s) rejeitada(s) não foram gravadas. A Secretaria foi avisada.</Banner>}
         <div className="grid grid-cols-3 gap-2"><Stat label="Aceitos" value={counts.aceito} tone="ok" /><Stat label="Para revisão" value={counts.revisao} tone="warn" /><Stat label="Rejeitados" value={counts.rejeitado} tone="danger" /></div>
         <div className="flex flex-wrap items-center gap-1.5 text-[13px]"><span className="text-muted">Campos reconhecidos:</span>{parsed.cols.map((x) => <Pill key={x} tone="primary">{x}</Pill>)}</div>
         <div className="text-[13px] text-muted">Destino: <b className="text-ink">{instName(inst)}</b> · vínculo pretendido: atleta (pendente)</div>
@@ -481,7 +368,7 @@ export function Comunicados() {
   const a = list.find((x) => x.id === open)
   return (
     <Screen title="Comunicados" back subtitle="Envio segmentado. Leitura confirma que a pessoa viu, não que executou algo." footer={<Button full icon={<Plus size={18} />} onClick={() => go({ name: 'novo-comunicado' })}>Novo comunicado</Button>}>
-      {list.length ? list.map((x) => (
+      {list.length ? <Grid>{list.map((x) => (
         <Card key={x.id} onClick={() => setOpen(x.id)}>
           <div className="text-[12px] text-muted">{instName(x.institutionId)} · {dateTime(x.at)} · {x.channels.map((ch) => (ch === 'app' ? 'App' : 'E-mail')).join(' + ')}</div>
           <div className="mt-0.5 font-semibold leading-snug">{x.title}</div>
@@ -489,7 +376,7 @@ export function Comunicados() {
             {[['Enviados', x.recipients.length], ['Entregues', x.delivered.length], ['Lidos', `${pct(x.read.length, x.recipients.length)}%`]].map(([k, v]) => <div key={k} className="rounded-lg bg-surface-2 py-1.5"><div className="font-display text-[19px] font-bold tnum">{v}</div><div className="text-muted">{k}</div></div>)}
           </div>
         </Card>
-      )) : <Empty icon={<Megaphone />} title="Nenhum comunicado enviado" />}
+      ))}</Grid> : <Empty icon={<Megaphone />} title="Nenhum comunicado enviado" />}
       <Sheet open={!!a} onClose={() => setOpen(null)} title={a?.title ?? ''} description={a ? `${personName(a.authorId)} · ${dateTime(a.at)}` : ''}>
         {a && <>
           <p className="text-[14.5px] leading-relaxed">{a.body}</p>
@@ -526,7 +413,7 @@ export function NovoComunicado() {
   }).map((p) => p.id)
   const toggle = <T,>(arr: T[], v: T) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v])
   return (
-    <Screen title="Novo comunicado" back footer={<Button full disabled={!title.trim() || !body.trim() || !recipients.length} icon={<Send size={17} />} onClick={() => { s.sendAnnouncement({ title, body, segment: { profiles, institutionIds: insts.length ? insts : undefined, ufs: ufs.length ? ufs : undefined }, recipients, channels: email ? ['app', 'email'] : ['app'] }); s.toast(`Comunicado enviado a ${recipients.length} pessoa(s)`); back() }}>Enviar para {recipients.length} pessoa(s)</Button>}>
+    <Screen title="Novo comunicado" back layout="narrow" footerAt="bottom" footer={<Button full disabled={!title.trim() || !body.trim() || !recipients.length} icon={<Send size={17} />} onClick={() => { s.sendAnnouncement({ title, body, segment: { profiles, institutionIds: insts.length ? insts : undefined, ufs: ufs.length ? ufs : undefined }, recipients, channels: email ? ['app', 'email'] : ['app'] }); s.toast(`Comunicado enviado a ${recipients.length} pessoa(s)`); back() }}>Enviar para {recipients.length} pessoa(s)</Button>}>
       <Field label="Título" htmlFor="nc-title"><Input id="nc-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex.: Inscrições abertas para o Estadual" /></Field>
       <Field label="Mensagem" htmlFor="nc-body"><Textarea id="nc-body" value={body} onChange={(e) => setBody(e.target.value)} className="min-h-32" /></Field>
       <Section title="Público" hint="Só aparecem pessoas do seu âmbito com cadastro ativo.">
@@ -543,6 +430,7 @@ export function NovoComunicado() {
 // ---------------- Auditoria ----------------
 
 export function Auditoria() {
+  const desktop = useDesktop()
   const c = useCtx()
   const [q, setQ] = useState('')
   const scope = scopeInstitutionIds(c)
@@ -550,8 +438,14 @@ export function Auditoria() {
   const list = c.db.audit.filter((a) => (scope === 'all' || (a.actingInstitutionId && scope.includes(a.actingInstitutionId)) || a.actorId === c.userId) && (!q || normalize(`${a.action} ${a.target} ${a.detail} ${personName(a.actorId)}`).includes(normalize(q))))
   return (
     <Screen title="Auditoria" back subtitle="Registro protegido: ninguém edita ou apaga entradas pelo app.">
-      <Search value={q} onChange={setQ} placeholder="Buscar ação, pessoa ou alvo" />
-      <Timeline items={list.slice(0, 80).map((a) => ({ id: a.id, title: <span><b className="font-semibold">{personName(a.actorId)}</b> · {a.action}</span>, text: [a.target, a.detail, a.actingInstitutionId && `em nome de ${instName(a.actingInstitutionId)}`].filter(Boolean).join(' · '), at: dateTime(a.at), tone: a.action.includes('Revog') || a.action.includes('Invalid') ? 'internal' : 'default' }))} />
+      <div className="lg:w-[420px]"><Search value={q} onChange={setQ} placeholder="Buscar ação, pessoa ou alvo" /></div>
+      {desktop && list.length > 0 ? <Table label="Auditoria" rows={list.slice(0, 150)} rowKey={(a) => a.id} columns={[
+        { head: 'Quando', cell: (a) => <span className="whitespace-nowrap text-[13px] text-muted tnum">{dateTime(a.at)}</span> },
+        { head: 'Quem', cell: (a) => <div className="flex items-center gap-2.5"><PersonAvatar id={a.actorId} size={28} /><span className="whitespace-nowrap font-medium">{personName(a.actorId)}</span></div> },
+        { head: 'Ação', cell: (a) => <span className={cx('font-medium', /Revog|Invalid/.test(a.action) && 'text-danger')}>{a.action}</span> },
+        { head: 'Alvo e detalhe', cell: (a) => <><div>{a.target}</div>{a.detail && <div className="text-[12.5px] text-muted">{a.detail}</div>}</> },
+        { head: 'Em nome de', cell: (a) => (a.actingInstitutionId ? instName(a.actingInstitutionId) : <span className="text-muted">—</span>) },
+      ]} /> : <Timeline items={list.slice(0, 80).map((a) => ({ id: a.id, title: <span><b className="font-semibold">{personName(a.actorId)}</b> · {a.action}</span>, text: [a.target, a.detail, a.actingInstitutionId && `em nome de ${instName(a.actingInstitutionId)}`].filter(Boolean).join(' · '), at: dateTime(a.at), tone: a.action.includes('Revog') || a.action.includes('Invalid') ? 'internal' : 'default' }))} />}
       {!list.length && <Empty icon={<ScrollText />} title="Nada encontrado" />}
     </Screen>
   )
@@ -564,7 +458,7 @@ function Bars({ data, unit = '' }: { data: { label: string; value: number; tone?
   return (
     <div className="flex flex-col gap-2.5" role="table" aria-label="Gráfico de barras">
       {data.map((d) => (
-        <div key={d.label} role="row" className="grid grid-cols-[minmax(0,118px)_1fr_auto] items-center gap-3" title={`${d.label}: ${d.value}${unit}`}>
+        <div key={d.label} role="row" className="grid grid-cols-[minmax(0,118px)_1fr_auto] lg:grid-cols-[190px_1fr_auto] items-center gap-3" title={`${d.label}: ${d.value}${unit}`}>
           <span role="rowheader" className="truncate text-[13px] text-muted">{d.label}</span>
           <span className="h-3 rounded-r-[4px] bg-surface-2"><span className={cx('block h-full rounded-r-[4px] transition-[width] duration-500', d.tone === 'danger' ? 'bg-danger' : 'bg-primary')} style={{ width: `${(d.value / max) * 100}%`, minWidth: d.value ? 4 : 0 }} /></span>
           <span role="cell" className="w-10 text-right text-[13px] font-semibold tnum">{d.value}{unit}</span>
@@ -596,12 +490,13 @@ export function Indicadores() {
   return (
     <Screen title="Indicadores" back subtitle={scopeLabel(c)} actions={<Button variant="ghost" size="sm" icon={<Info size={16} />} onClick={() => setRules(true)}>Regras</Button>}>
       <Segmented value={period} onChange={setPeriod} options={[{ value: '7', label: '7 dias' }, { value: '30', label: '30 dias' }, { value: '90', label: '90 dias' }]} />
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-4">
         <Stat label="Solicitações" value={ds.length} sub={`no período`} />
         <Stat label="1ª resposta (mediana)" value={firstResp < 24 ? `${Math.round(firstResp)} h` : `${(firstResp / 24).toFixed(1).replace('.', ',')} d`} sub={`${responded.length} respondidas`} />
         <Stat label="Tempo de atendimento" value={`${handling.toFixed(1).replace('.', ',')} d`} sub="média das concluídas" />
         <Stat label="Conclusões" value={`${pct(closed.length, ds.length)}%`} sub={`${closed.length} de ${ds.length}`} tone="ok" />
       </div>
+      <Grid>
       <Card>
         <div className="flex items-baseline justify-between"><h2 className="font-display text-[18px] font-semibold">Pendências por setor</h2><span className="text-[12.5px] font-semibold text-danger tnum">{late.length} vencida(s)</span></div>
         <div className="mt-3"><Bars data={[...bySector, ...(noSector ? [{ label: 'Sem setor (triagem)', value: noSector }] : [])]} /></div>
@@ -611,6 +506,7 @@ export function Indicadores() {
         <div className="mt-3"><Bars data={bySit} /></div>
       </Card>
       {byUf.length > 1 && <Card><h2 className="font-display text-[18px] font-semibold">Cadastros por UF</h2><div className="mt-3"><Bars data={byUf} /></div></Card>}
+      </Grid>
       <p className="text-[12.5px] text-muted">Atualizado em {dateTime(new Date().toISOString())}. {isStaff(c) ? 'Os números consolidados preservam as restrições dos registros de origem.' : 'Acesso individual aos registros somente quando permitido.'}</p>
       <Sheet open={rules} onClose={() => setRules(false)} title="Regras de cálculo">
         <KV items={[['Solicitações', 'Demandas criadas no período, por destinatário individual'], ['1ª resposta', 'Mediana entre a abertura e a primeira mensagem pública da equipe'], ['Atendimento', 'Média entre a abertura e a conclusão'], ['Vencidas', 'Em aberto, com prazo passado e sem suspensão'], ['Conclusões', 'Concluídas ÷ criadas no período']]} />

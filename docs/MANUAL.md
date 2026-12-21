@@ -4,6 +4,7 @@
 
 - **Entrar:** informe seu e-mail e digite o código de 6 números que chega por e-mail. Não há senha.
 - **Instalar no celular:** no iPhone, Safari → Compartilhar → *Adicionar à Tela de Início*. No Android, Chrome → ⋮ → *Adicionar à tela inicial*.
+- **No computador:** o mesmo endereço abre com menu à esquerda e tabelas. **Ctrl+K** busca telas, pessoas, instituições, demandas, competições e cursos.
 - **Início:** mostra o que depende de você, com prazo (documentos a renovar, pedidos da CBLP, treino do dia, curso em andamento).
 - **Notificações:** o sino no topo reúne demandas, respostas, vencimentos, treinos e cursos.
 - **Conta → Privacidade e dados:** baixar seus dados, ver quem acessou, pedir exclusão.
@@ -46,12 +47,14 @@ Você entra com a sua própria conta e vê só o menor que representa: documento
 - Aba *Demandas*: **Fila** (sem responsável), **Comigo**, **Meu setor**. Vencidas aparecem primeiro.
 - Na demanda: menu ⋯ para triagem/atribuição, pedir complemento (o prazo fica suspenso), encaminhar ao gestor, concluir, cancelar ou reabrir (sempre com motivo).
 - Use **Nota interna** para conversar com a equipe; o solicitante nunca vê.
-- Registro e Filiação: *Gestão → Cadastros → Para analisar* para aprovar cadastros, vínculos e documentos e tratar possíveis duplicidades (o app nunca une cadastros sozinho).
+- Secretaria: *Gestão → Cadastros → Para analisar* para aprovar cadastros, vínculos e documentos e tratar possíveis duplicidades (o app nunca une cadastros sozinho).
 
 ## Gestor (1)
 
 - Recebe as demandas encaminhadas para decisão (aparecem no Início).
-- *Gestão → Cadastros → Convidar pessoa*: inclui equipe interna (com setor), gestores e representantes.
+- *Gestão → Cadastros → Convidar pessoa*: inclui equipe interna (com setor e cargo), gestores e representantes. A pessoa recebe o convite e completa os próprios dados.
+- *Gestão → Equipe e setores*: organograma, cargos e quem responde por cada setor.
+- *Gestão → Acessos a documentos*: quem abriu cada documento e quando.
 - *Gestão → Indicadores*: solicitações, primeira resposta, tempo de atendimento, vencidas e conclusões, com as regras de cálculo.
 - *Gestão → Cursos*: criar, revisar e publicar cursos; liberar matrículas; invalidar ou corrigir certificados.
 - *Gestão → Auditoria*: quem fez o quê, quando e em nome de quem. Ninguém altera esse registro.

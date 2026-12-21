@@ -1,12 +1,14 @@
+import { Textura } from '../auth/Layout'
 import { useState } from 'react'
-import { Dumbbell, Plus, BookOpen, MessageSquare, WifiOff, CloudUpload, Smartphone, ShieldCheck, ChevronRight, Moon } from 'lucide-react'
+import { Dumbbell, Plus, BookOpen, MessageSquare, Scale, WifiOff, CloudUpload, Smartphone, ShieldCheck, ChevronRight, Moon } from 'lucide-react'
 import { useApp } from '../../data/store'
 import { useCtx, useGo } from '../../nav'
 import { athletesOfCoach, canViewTraining, has, isCoachOf } from '../../data/permissions'
-import { Banner, Button, Card, Chips, Empty, List, Pill, Row, Screen, Search, Section, Sheet, Stat, Toggle } from '../../ui'
+import { Banner, Button, Card, Chips, Empty, Field, Grid, Input, List, Pill, Row, Screen, Search, Section, Sheet, Stat, Toggle } from '../../ui'
 import { PersonAvatar, usePerson } from '../../ui/domain'
 import { ago, cx, date, dateShort, firstName, normalize, relDate, weekday } from '../../data/util'
 import { PROFILES } from '../../data/labels'
+import { sportCategory } from '../../data/categorias'
 import type { Exercise } from '../../data/types'
 import { AdherenceChart, Denied, ExecPill, STATE_DOT, VideoPlaceholder, adherence, chartData, execOf, sessionState, sessionsOf, today } from './shared'
 
@@ -17,7 +19,7 @@ export function Treinos() {
   const isCoach = has(c, 5)
   const viewables = c.db.guardianships.filter((g) => g.holderId === c.userId && g.status === 'ativo' && g.powers.includes('ver_treinos') && canViewTraining(c, g.subjectId))
   return (
-    <Screen title="Treinos" eyebrow={isCoach && !isAthlete ? 'Prescrição e acompanhamento' : 'Fase 3 · Treinamento'}
+    <Screen title="Treinos" eyebrow={isCoach && !isAthlete ? 'Prescrição e acompanhamento' : undefined}
       actions={isCoach ? <Button size="sm" variant="ghost" icon={<BookOpen size={16} />} onClick={() => go({ name: 'exercicios' })}>Exercícios</Button> : undefined}>
       {isAthlete && <AthleteSection />}
       {isCoach && <CoachSection />}
@@ -66,14 +68,15 @@ function AthleteSection() {
   const coach = usePerson(heroPlan?.coachId)
   const heroExec = hero ? execOf(db, hero.id, me) : undefined
 
+  // Computador: o dia e os números à esquerda, sessões e registros à direita.
   return (
-    <>
+    <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start lg:gap-8">
+    <div className="flex flex-col gap-5 lg:gap-6">
       {hero ? (
         <div className="relative overflow-hidden rounded-[22px] bg-brand p-5 text-brand-ink">
-          <div className="absolute -right-10 -top-10 size-40 rounded-full border-[18px] border-gold/25" aria-hidden />
-          <div className="absolute -right-2 top-10 size-20 rounded-full border-[10px] border-white/10" aria-hidden />
+          <Textura className="pointer-events-none absolute -right-16 -top-16 w-[280px] opacity-[.08]" />
           <div className="relative">
-            <div className="text-[11px] font-semibold uppercase tracking-[.1em] text-gold">{todays ? `Hoje · ${weekday(hero.date)}` : `Hoje é dia de descanso · próximo ${weekday(hero.date)}`}</div>
+            <div className="text-[13px] font-semibold text-gold">{todays ? `Hoje · ${weekday(hero.date)}` : `Hoje é dia de descanso · próximo ${weekday(hero.date)}`}</div>
             <div className="mt-1.5 font-display text-[26px] font-bold leading-[1.05]">{hero.title}</div>
             <div className="mt-1.5 text-[13.5px] opacity-80">{hero.items.length} exercícios · {heroPlan?.title}{coach ? ` · ${firstName(coach.name)}` : ''}</div>
             <div className="mt-4 flex flex-wrap gap-2">
@@ -98,7 +101,7 @@ function AthleteSection() {
           return (
             <button key={d} disabled={!s} onClick={() => s && go({ name: 'sessao', id: s.id })}
               className={cx('flex flex-col items-center gap-1 rounded-xl py-2 text-center', isToday && 'bg-primary-soft', s && 'hover:bg-surface-2')}>
-              <span className={cx('text-[11px] font-semibold uppercase', isToday ? 'text-primary' : 'text-muted')}>{weekday(d).slice(0, 3)}</span>
+              <span className={cx('text-[12px] font-semibold', isToday ? 'text-primary' : 'text-muted')}>{weekday(d).slice(0, 3)}</span>
               <span className={cx('font-display text-[18px] font-semibold tnum', isToday && 'text-primary')}>{d.slice(8, 10)}</span>
               <span className={cx('size-1.5 rounded-full', st ? STATE_DOT[st] : 'bg-transparent')} />
             </button>
@@ -116,6 +119,8 @@ function AthleteSection() {
         <Stat label="Frequência · 14 dias" value={`${a.pct}%`} sub={`${a.done} de ${a.total} sessões`} tone={a.pct >= 80 ? 'ok' : a.pct < 50 && a.total ? 'warn' : undefined} />
         <Stat label="PSE média · 14 dias" value={a.pse} sub="escala de 1 a 10" />
       </div>
+    </div>
+    <div className="flex flex-col gap-5 empty:hidden lg:gap-6">
 
       {upcoming.length > 0 && (
         <Section title="Próximas sessões">
@@ -139,7 +144,8 @@ function AthleteSection() {
           </List>
         </Section>
       )}
-    </>
+    </div>
+    </div>
   )
 }
 
@@ -157,6 +163,7 @@ function CoachSection() {
         <Stat label="Praticantes vinculados" value={athletes.length} />
         <Stat label="Aguardando devolutiva" value={pendingFb.length} tone={pendingFb.length ? 'warn' : 'ok'} onClick={pendingFb[0] ? () => go({ name: 'execucao', id: pendingFb[0].id }) : undefined} />
       </div>
+      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
       <Section title="Meus praticantes" action={<Button size="sm" icon={<Plus size={16} />} onClick={() => go({ name: 'novo-plano' })}>Novo plano</Button>}>
         {athletes.length ? (
           <List>
@@ -175,6 +182,7 @@ function CoachSection() {
           {!myPlans.length && <Row title="Nenhum plano criado" subtitle="Use “Novo plano” para começar." />}
         </List>
       </Section>
+      </div>
     </>
   )
 }
@@ -186,7 +194,7 @@ function AthleteRow({ id, pending }: { id: string; pending: number }) {
   const last = db.executions.filter((e) => e.athleteId === id).sort((a, b) => b.at.localeCompare(a.at))[0]
   const v = db.vinculos.find((x) => x.personId === id && x.status === 'ativo' && (x.kind === 'atleta' || x.kind === 'iniciante'))
   return (
-    <Row leading={<PersonAvatar id={id} />} title={p?.name} subtitle={`${v?.kind === 'iniciante' ? 'Iniciante' : 'Atleta'} · ${v?.category ?? ''}`}
+    <Row leading={<PersonAvatar id={id} />} title={p?.name} subtitle={[v?.kind === 'iniciante' ? 'Iniciante' : 'Atleta', v?.category].filter(Boolean).join(' · ')}
       meta={<>{last ? <><ExecPill s={last.status} /><span className="text-[12px] text-muted">{ago(last.at)}</span></> : <Pill>Sem registros</Pill>}{pending > 0 && <Pill tone="warn"><MessageSquare size={12} />{pending} sem devolutiva</Pill>}</>}
       onClick={() => go({ name: 'atleta-treino', personId: id })} />
   )
@@ -222,6 +230,9 @@ export function AtletaTreino({ personId }: { personId: string }) {
   const c = useCtx()
   const go = useGo()
   const p = usePerson(personId)
+  const act = useApp((s) => s.act)
+  const toast = useApp((s) => s.toast)
+  const [kg, setKg] = useState<string | null>(null)
   if (!p || !canViewTraining(c, personId)) return <Denied />
   const db = c.db
   const v = db.vinculos.find((x) => x.personId === personId && x.status === 'ativo' && (x.kind === 'atleta' || x.kind === 'iniciante'))
@@ -239,7 +250,7 @@ export function AtletaTreino({ personId }: { personId: string }) {
       <div className="-mt-2 flex items-center gap-3">
         <PersonAvatar id={personId} size={56} />
         <div className="min-w-0">
-          <div className="text-[14px] font-medium">{v?.kind === 'iniciante' ? PROFILES[3].name : PROFILES[4].name} · {v?.category ?? p.bodyweightCategory}</div>
+          <div className="text-[14px] font-medium">{v?.kind === 'iniciante' ? PROFILES[3].name : PROFILES[4].name} · {sportCategory(p)}</div>
           <div className="text-[13px] text-muted">{inst?.shortName} · {relation}</div>
         </div>
       </div>
@@ -248,6 +259,11 @@ export function AtletaTreino({ personId }: { personId: string }) {
         <Stat label="Freq. 30 dias" value={`${a30.pct}%`} />
         <Stat label="PSE média" value={a.pse} />
       </div>
+      <List><Row icon={<Scale size={18} />} title={p.weight ? `${String(p.weight.kg).replace('.', ',')} kg` : 'Peso ainda não informado'} subtitle={p.weight ? `${p.weight.source === 'treinador' ? 'Informado pelo treinador' : 'Pesagem oficial'} em ${date(p.weight.at)}` : v?.kind === 'iniciante' ? 'O treinador informa o peso do iniciante' : 'Vem da pesagem oficial da competição'} trailing={coach && v?.kind === 'iniciante' ? <button className="text-[13px] font-semibold text-primary" onClick={() => setKg(p.weight ? String(p.weight.kg).replace('.', ',') : '')}>Atualizar</button> : undefined} /></List>
+      <Sheet open={kg != null} onClose={() => setKg(null)} title="Peso do iniciante" description={p.name} footer={<Button full disabled={!Number(kg?.replace(',', '.'))} onClick={() => { if (act('reportWeight', { personId, kg: Number(kg!.replace(',', '.')) }) !== false) { toast('Peso atualizado'); setKg(null) } }}>Salvar</Button>}>
+        <Field label="Peso (kg)" htmlFor="tr-kg" hint="Define a categoria de peso."><Input id="tr-kg" inputMode="decimal" value={kg ?? ''} onChange={(e) => setKg(e.target.value)} /></Field>
+      </Sheet>
+      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
       <Section title="Planejado x executado" hint="Últimas sessões até hoje">
         <Card><AdherenceChart data={chartData(db, personId)} /></Card>
       </Section>
@@ -263,6 +279,7 @@ export function AtletaTreino({ personId }: { personId: string }) {
           </List>
         ) : <Empty icon={<Dumbbell size={22} />} title="Nenhum registro ainda" />}
       </Section>
+      </div>
       {plans.length > 0 && (
         <Section title="Planos">
           <List>
@@ -290,11 +307,11 @@ export function Exercicios() {
       <Chips value={g} onChange={setG} options={[{ value: 'todos', label: 'Todos', count: db.exercises.length }, ...groups.map((x) => ({ value: x, label: x, count: db.exercises.filter((e) => e.group === x).length }))]} />
       {shown.map((gr) => (
         <Section key={gr} title={gr}>
-          <List>
+          <Grid>
             {list.filter((e) => e.group === gr).map((e) => (
-              <Row key={e.id} icon={<Dumbbell size={18} />} title={e.name} subtitle={`${e.cues.length} orientações · vídeo ${e.videoMinutes} min`} onClick={() => setOpen(e)} />
+              <List key={e.id}><Row icon={<Dumbbell size={18} />} title={e.name} subtitle={`${e.cues.length} orientações · vídeo ${e.videoMinutes} min`} onClick={() => setOpen(e)} /></List>
             ))}
-          </List>
+          </Grid>
         </Section>
       ))}
       {!shown.length && <Empty icon={<BookOpen size={22} />} title="Nenhum exercício encontrado" text="Tente outro termo de busca." />}
@@ -303,7 +320,7 @@ export function Exercicios() {
           <>
             <VideoPlaceholder title={open.name} minutes={open.videoMinutes} />
             <div>
-              <div className="eyebrow mb-2">Pontos técnicos</div>
+              <div className="mb-2 text-[13px] font-semibold text-muted">Pontos técnicos</div>
               <ul className="flex flex-col gap-2">
                 {open.cues.map((cue) => <li key={cue} className="flex gap-2 text-[14.5px]"><ChevronRight size={16} className="mt-0.5 shrink-0 text-gold" />{cue}</li>)}
               </ul>

@@ -1,5 +1,5 @@
 # App CBLP: imagem única com o PWA de produção + API.
-FROM node:20-bookworm-slim AS build
+FROM node:22-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 # (opcional) certificado extra para redes corporativas com proxy: --secret id=ca,src=arquivo.crt
@@ -7,7 +7,7 @@ RUN --mount=type=secret,id=ca,required=false NODE_EXTRA_CA_CERTS=/run/secrets/ca
 COPY . .
 RUN npm run build:app && npm run build:server
 
-FROM node:20-bookworm-slim AS runtime
+FROM node:22-bookworm-slim AS runtime
 ENV NODE_ENV=production PORT=8787 STATIC_DIR=/app/dist UPLOAD_DIR=/data/uploads
 WORKDIR /app
 COPY package.json package-lock.json ./

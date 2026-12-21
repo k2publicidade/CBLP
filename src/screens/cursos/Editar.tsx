@@ -51,7 +51,7 @@ export function EditarCurso({ id }: { id?: string }) {
   }
 
   return (
-    <Screen title={existing ? 'Editar curso' : 'Novo curso'} back eyebrow="Gestão de cursos"
+    <Screen title={existing ? 'Editar curso' : 'Novo curso'} back layout="narrow" footerAt="bottom" eyebrow="Gestão de cursos"
       subtitle={<span className="flex items-center gap-2">Situação atual <Pill tone={COURSE_STATUS[co.status].tone} dot>{COURSE_STATUS[co.status].label}</Pill></span>}
       footer={
         <div className="flex gap-2">
