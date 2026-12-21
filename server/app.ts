@@ -147,6 +147,8 @@ export function createApp(storage: Storage, blobs: Blobs) {
     const { email } = await c.req.json<{ email?: string }>().catch(() => ({ email: '' }))
     const e = String(email ?? '').trim().toLowerCase()
     if (!/^\S+@\S+\.\S+$/.test(e) || e.length > 160) return c.json({ error: 'Informe um e-mail válido.' }, 400)
+    // Publicado sem serviço de e-mail: melhor dizer do que deixar a pessoa esperando um código que não chega.
+    if (config.prod && isDevMail() && !config.showCodes) return c.json({ error: 'O envio de e-mail ainda não foi configurado neste servidor (SMTP_HOST). Avise a equipe técnica da CBLP.' }, 503)
     const { code, wait } = await issueCode(storage, e)
     if (wait) return c.json({ error: `Aguarde ${wait} s para pedir outro código.` }, 429)
     try { await sendCodeEmail(e, code) } catch (err) { console.error('[cblp] falha no envio de e-mail', err); return c.json({ error: 'Não conseguimos enviar o e-mail agora. Tente de novo em instantes.' }, 502) }

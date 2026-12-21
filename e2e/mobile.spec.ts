@@ -56,7 +56,7 @@ test('atleta: início, carteirinha e conferência', async ({ page }) => {
   await expect(page.getByRole('img', { name: 'QR code de conferência' })).toBeVisible()
   await semRolagemHorizontal(page)
   await foto(page, 'carteirinha')
-  await page.getByRole('button', { name: 'Testar conferência' }).tap()
+  await page.getByRole('button', { name: 'Conferir', exact: true }).tap()
   await expect(page.getByText('Carteirinha autêntica')).toBeVisible()
 })
 
@@ -85,11 +85,11 @@ test('atleta: curso e aula', async ({ page }) => {
 })
 
 test('equipe interna: fila de demandas e nota interna', async ({ page }) => {
-  await entrar(page, /^Juliana/)
+  await entrar(page, /^Marcos/)
   await page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('button', { name: 'Demandas' }).tap()
   await semRolagemHorizontal(page)
   await foto(page, 'fila')
-  await page.getByRole('button', { name: /^Comigo/ }).tap()
+  await page.getByRole('button', { name: /^Todas/ }).first().tap()
   await page.getByRole('button', { name: /Declaração de vínculo/ }).first().tap()
   await page.getByRole('tab', { name: /Notas internas/ }).tap()
   await expect(page.getByText('Visível só para a equipe interna').first()).toBeVisible()
@@ -111,4 +111,85 @@ test('gestão: indicadores e cadastros cabem na tela', async ({ page }) => {
   await page.getByRole('button', { name: /Indicadores/ }).tap()
   await semRolagemHorizontal(page)
   await foto(page, 'indicadores')
+})
+
+/** Avança o cadastro de perfil usando os dados de exemplo da demonstração. */
+async function criarConta(page: Page, perfil: RegExp, entidade: RegExp) {
+  await page.goto('/')
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear() })
+  await page.reload()
+  await page.getByRole('button', { name: 'Criar conta' }).tap()
+  const exemplo = page.getByRole('button', { name: 'Dados de exemplo' })
+  const seguir = page.getByRole('button', { name: 'Continuar' })
+  await exemplo.tap(); await semRolagemHorizontal(page); await seguir.tap()
+  await page.getByLabel('Código de verificação').fill('482913'); await seguir.tap()
+  await page.getByRole('radio', { name: perfil }).tap()
+  const opcao = await page.locator('#su-inst option').filter({ hasText: entidade }).first().getAttribute('value')
+  await page.locator('#su-inst').selectOption(opcao!)
+  await semRolagemHorizontal(page); await seguir.tap()
+  for (const etapa of ['Dados pessoais', 'Dados do perfil', 'Documentos']) {
+    await expect(page.getByRole('heading', { name: etapa === 'Dados do perfil' ? 'Dados do perfil' : etapa })).toBeVisible()
+    await exemplo.tap(); await semRolagemHorizontal(page); await seguir.tap()
+  }
+  await expect(page.getByRole('heading', { name: 'Termos e privacidade' })).toBeVisible()
+}
+
+test('cadastro de atleta: sete etapas e aceites obrigatórios', async ({ page }) => {
+  await criarConta(page, /Atleta/, /Força Carioca/)
+  await semRolagemHorizontal(page)
+  await page.getByRole('button', { name: 'Enviar cadastro' }).tap()
+  await expect(page.getByRole('alert')).toContainText('Aviso de privacidade')
+  await page.locator('label[for="ac-privacidade"]').tap()
+  await page.locator('label[for="ac-uso"]').tap()
+  await page.getByRole('button', { name: 'Enviar cadastro' }).tap()
+  await expect(page.getByText('Cadastro pendente').first()).toBeVisible()
+  await foto(page, 'cadastro-enviado')
+})
+
+test('secretaria: confere e aprova um cadastro em análise', async ({ page }) => {
+  await entrar(page, /^Rafael/)
+  await page.getByText(/\d+ cadastros? para analisar/).first().tap()
+  await page.getByRole('button', { name: /Yuri/ }).first().tap()
+  await expect(page.getByText('Análise do cadastro')).toBeVisible()
+  await semRolagemHorizontal(page)
+  await foto(page, 'analise')
+  const aprovar = page.getByRole('button', { name: 'Aprovar', exact: true })
+  await expect(aprovar).toBeDisabled()
+  for (const id of await page.locator('input[id^="ck-"]').evaluateAll((l) => l.filter((e) => !(e as HTMLInputElement).checked).map((e) => e.id))) await page.locator(`label[for="${id}"]`).tap()
+  // Documentos ainda em análise: abre cada um e aprova.
+  const pendentes = page.getByRole('button', { name: /Em análise/ })
+  for (let n = await pendentes.count(); n > 0; n--) {
+    await pendentes.first().tap()
+    await page.getByRole('dialog').getByRole('button', { name: 'Aprovar' }).tap()
+    await expect(page.getByRole('dialog')).toBeHidden()
+  }
+  await expect(aprovar).toBeEnabled()
+  await aprovar.tap()
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirmar' }).tap()
+  await expect(page.getByText('Cadastro aprovado')).toBeVisible()
+})
+
+test('mensagem do treinador chega ao atleta', async ({ page }) => {
+  const texto = 'Treino de amanhã começa às 7h30.'
+  await entrar(page, /^Carlos/)
+  await page.getByRole('button', { name: /Mensagens/ }).first().tap()
+  await semRolagemHorizontal(page)
+  await page.getByRole('button', { name: 'Nova mensagem' }).tap()
+  await page.getByRole('dialog').getByRole('button', { name: /Ana Beatriz/ }).tap()
+  await page.getByLabel('Mensagem', { exact: true }).fill(texto)
+  await page.getByRole('button', { name: 'Enviar', exact: true }).tap()
+  await expect(page.getByText(texto)).toBeVisible()
+  await semRolagemHorizontal(page)
+  await foto(page, 'conversa')
+})
+
+test('competições: atleta vê o calendário e abre uma competição', async ({ page }) => {
+  await entrar(page, /^Ana Beatriz/)
+  await page.getByRole('button', { name: /Competições/ }).first().tap()
+  await expect(page.getByText(/Inscrições até/).first()).toBeVisible()
+  await semRolagemHorizontal(page)
+  await page.getByRole('button', { name: /Inscrições até/ }).first().tap()
+  await expect(page.getByText(/Inscritos ·|Resultados/).first()).toBeVisible()
+  await semRolagemHorizontal(page)
+  await foto(page, 'competicao')
 })
