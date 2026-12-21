@@ -33,7 +33,7 @@ export const api = {
   verify: (email: string, code: string) => call<ServerState>('/api/auth/verify', { method: 'POST', body: JSON.stringify({ email, code }) }),
   logout: () => call<{ ok: true }>('/api/auth/logout', { method: 'POST' }),
   action: <R = unknown>(name: string, args: unknown, ctx: { actingInstitutionId?: string; online: boolean }) =>
-    call<{ result: R; db: Db; serverTime: string }>('/api/action', { method: 'POST', body: JSON.stringify({ name, args, ...ctx }) }),
+    call<{ result: R; userId: string | null; db: Db; serverTime: string }>('/api/action', { method: 'POST', body: JSON.stringify({ name, args, ...ctx }) }),
   verifyPublic: (code: string) => call<{ ok: boolean; kind?: string; rows?: [string, string][]; note?: string; outdated?: boolean }>(`/api/verificar/${encodeURIComponent(code)}`),
   async upload(file: File): Promise<{ fileId: string; size: number; fileName: string }> {
     // 1) o servidor autoriza e devolve para onde enviar; 2) o aparelho envia direto (Supabase Storage em produção);

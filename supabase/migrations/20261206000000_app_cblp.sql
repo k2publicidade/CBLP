@@ -1,13 +1,16 @@
 -- Gerado por scripts/gerar-migracao.mjs a partir de server/schema.ts. Não edite à mão.
 -- Registros do app: uma linha por item de cada coleção (pessoas, demandas, treinos...).
 -- "seq" cresce a cada gravação: cada instância do servidor busca só o que mudou desde a última leitura.
+-- "ord" é a ordem de criação, que não muda: todas as instâncias leem as listas na mesma ordem.
 create sequence if not exists cblp_seq;
+create sequence if not exists cblp_ord;
 
 create table if not exists records (
   collection text not null,
   id text not null,
   data jsonb not null,
   seq bigint not null default nextval('cblp_seq'),
+  ord bigint not null default nextval('cblp_ord'),
   deleted boolean not null default false,
   updated_at timestamptz not null default now(),
   primary key (collection, id)
@@ -39,11 +42,21 @@ create table if not exists rate_hits (
   window_start timestamptz not null
 );
 
--- A auditoria é só de inclusão: o banco recusa alterar ou apagar esses registros.
+-- Auditoria e acessos a documentos são só de inclusão: o banco recusa alterar ou apagar esses registros.
+-- No aceite dos termos (LGPD), a única mudança permitida é anotar a revogação, uma vez.
 create or replace function records_audit_guard() returns trigger language plpgsql as $$
 begin
-  if (old.collection = 'audit') then
+  if (old.collection in ('audit', 'accessLog')) then
     raise exception 'registros de auditoria não podem ser alterados';
+  end if;
+  if (old.collection = 'consents') then
+    if (tg_op = 'DELETE') then
+      raise exception 'aceites não podem ser apagados';
+    end if;
+    if (new.deleted or new.collection <> old.collection or new.id <> old.id or old.data ? 'revokedAt' or not (new.data ? 'revokedAt')
+        or (new.data - 'revokedAt' - 'revokeReason') <> (old.data - 'revokedAt' - 'revokeReason')) then
+      raise exception 'aceites não podem ser alterados, só revogados';
+    end if;
   end if;
   return case when tg_op = 'DELETE' then old else new end;
 end $$;
@@ -61,7 +74,7 @@ do $$
 begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
     revoke all on records, files, auth_codes, rate_hits from anon, authenticated;
-    revoke all on sequence cblp_seq from anon, authenticated;
+    revoke all on sequence cblp_seq, cblp_ord from anon, authenticated;
   end if;
 end $$;
 

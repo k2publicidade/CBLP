@@ -21,6 +21,7 @@ services:
     disk: { name: uploads, mountPath: /data, sizeGB: 10 }
     envVars:
       - { key: NODE_ENV, value: production }
+      - { key: TRUST_PROXY, value: "true" }
       - { key: APP_ENV, value: producao }
       - { key: DATABASE_URL, fromDatabase: { name: cblp-db-producao, property: connectionString } }
       - { key: SESSION_SECRET, generateValue: true }
@@ -44,6 +45,7 @@ services:
     disk: { name: uploads-homolog, mountPath: /data, sizeGB: 1 }
     envVars:
       - { key: NODE_ENV, value: production }
+      - { key: TRUST_PROXY, value: "true" }
       - { key: APP_ENV, value: homologacao }
       - { key: DATABASE_URL, fromDatabase: { name: cblp-db-homologacao, property: connectionString } }
       - { key: SESSION_SECRET, generateValue: true }

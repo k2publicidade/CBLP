@@ -78,7 +78,7 @@ export function Cadastros() {
   const go = useGo()
   const toast = useApp((s) => s.toast)
   const log = useApp((s) => s.log)
-  const [tab, setTab] = useState<'analisar' | 'vinculo' | 'exigencia' | 'vencido' | 'todos'>('analisar')
+  const [tab, setTab] = useState<'analisar' | 'vinculo' | 'exigencia' | 'vencido' | 'todos'>(canReviewRegistrations(c) ? 'analisar' : isStaff(c) ? 'todos' : 'vinculo')
   const [q, setQ] = useState('')
   const [profile, setProfile] = useState('')
   const [inst, setInst] = useState('')

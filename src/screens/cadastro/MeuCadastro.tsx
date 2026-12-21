@@ -27,7 +27,7 @@ export function Etapas({ status, linked, needsLink = true }: { status: Situacao;
       {steps.map((s, i) => (
         <li key={s.label} className="relative flex-1 text-center" aria-current={i === now ? 'step' : undefined}>
           {i > 0 && <span className={cx('absolute right-1/2 top-[13px] h-0.5 w-full', s.done ? 'bg-ok' : 'bg-line')} aria-hidden />}
-          <span className={cx('relative mx-auto grid size-7 place-items-center rounded-full text-[12.5px] font-bold', s.done ? 'bg-ok text-white' : i === now ? 'border-2 border-primary bg-surface text-primary' : 'border border-line bg-surface text-muted')}>{s.done ? <Check size={15} /> : i + 1}</span>
+          <span className={cx('relative z-[1] mx-auto grid size-7 place-items-center rounded-full text-[12.5px] font-bold', s.done ? 'bg-ok text-white' : i === now ? 'border-2 border-primary bg-surface text-primary' : 'border border-line bg-surface text-muted')}>{s.done ? <Check size={15} /> : i + 1}</span>
           <span className={cx('mt-1.5 block px-1 text-[11.5px] leading-tight', i === now ? 'font-semibold' : 'text-muted')}>{s.label}</span>
         </li>
       ))}

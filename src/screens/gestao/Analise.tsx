@@ -72,7 +72,7 @@ export function DecisaoAnalise(r: ReviewRef) {
   return (<>
     <div className="flex gap-2">
       {status === 'pendente' && <Button full disabled={!linked} onClick={() => { if (act('openReview', { kind: r.kind, id: r.id }) !== false) toast('Cadastro em análise') }}>Abrir para análise</Button>}
-      {status === 'em_analise' && <Button full disabled={blockers.length > 0} onClick={() => setTo('ativo')}>Aprovar cadastro</Button>}
+      {status === 'em_analise' && <Button full disabled={blockers.length > 0} onClick={() => setTo('ativo')}>Aprovar</Button>}
       {(status === 'em_analise' || status === 'pendente') && <Button full variant="secondary" onClick={() => setTo('complementacao')}>Exigência</Button>}
       {back && <Button full onClick={() => setTo('ativo')}>Reativar</Button>}
       {rest.length > 0 && <Button full={status === 'ativo' || status === 'vencido' || status === 'complementacao'} variant="secondary" onClick={() => setMore(true)}>{status === 'ativo' || status === 'vencido' || status === 'complementacao' ? 'Alterar situação' : 'Mais'}</Button>}

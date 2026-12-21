@@ -154,7 +154,7 @@ export function Home() {
                 </div>
               </Card>
             )}
-            {[...instReview, ...instConfirm].map((i) => <Row key={i.id} icon={<Building2 size={18} />} title={i.shortName} subtitle={instConfirm.includes(i) ? 'Entidade pediu filiação à sua federação' : 'Cadastro de instituição para analisar'} onClick={() => go({ name: 'instituicao', id: i.id })} />)}
+            {instReview.length + instConfirm.length > 0 && <List>{[...instReview, ...instConfirm].map((i) => <Row key={i.id} icon={<Building2 size={18} />} title={i.shortName} subtitle={instConfirm.includes(i) ? 'Entidade pediu filiação à sua federação' : 'Cadastro de instituição para analisar'} onClick={() => go({ name: 'instituicao', id: i.id })} />)}</List>}
 
             {toReview.length > 0 && (
               <Card onClick={() => go({ name: 'cadastros' })}>
@@ -192,7 +192,7 @@ export function Home() {
                       <div className="flex items-center gap-3"><Avatar name={p.name} hue={p.avatarHue} photo={p.photo} size={44} /><div className="min-w-0 flex-1"><div className="font-semibold">{p.name}</div><div className="text-[13px] text-muted">{[sportCategory(p), p.cblpId].filter(Boolean).join(' · ')}</div></div></div>
                       <div className="mt-3 grid gap-2">
                         {docsBad > 0 && <button onClick={() => go({ name: 'documentos' })} className="flex items-center gap-2 rounded-xl bg-danger-soft px-3 py-2 text-left text-[13px] font-medium text-danger"><AlertTriangle size={15} />{docsBad} documento(s) vencido(s) ou pendente(s)<ChevronRight size={15} className="ml-auto" /></button>}
-                        {nextS && <button onClick={() => go({ name: 'sessao', id: nextS.id })} className="flex items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-left text-[13px] font-medium"><Dumbbell size={15} />Próximo treino: {nextS.title} · {date(nextS.date)}<ChevronRight size={15} className="ml-auto text-muted" /></button>}
+                        {nextS && <button onClick={() => go({ name: 'sessao', id: nextS.id })} className="flex items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-left text-[13px] font-medium"><Dumbbell size={15} className="shrink-0" />Próximo treino: {nextS.title} · {date(nextS.date)}<ChevronRight size={15} className="ml-auto shrink-0 text-muted" /></button>}
                       </div>
                     </Card>
                   )

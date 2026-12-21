@@ -68,7 +68,7 @@ export function Carteirinha() {
       )}
       <div className="grid grid-cols-2 gap-2">
         <Button variant="secondary" icon={<Sun size={17} />} onClick={() => setBright(!bright)}>{bright ? 'Brilho normal' : 'Destacar QR'}</Button>
-        <Button variant="secondary" icon={<ScanLine size={17} />} onClick={() => go({ name: 'verificar', code: verifyCode(p, g) })}>Testar conferência</Button>
+        <Button variant="secondary" icon={<ScanLine size={17} />} onClick={() => go({ name: 'verificar', code: verifyCode(p, g) })}>Conferir</Button>
       </div>
       <p className="text-[12.5px] leading-snug text-muted">Quem ler o QR vê apenas nome abreviado, função, instituição, situação e vigência. Nenhum documento ou dado de contato é exibido.</p>
     </Screen>

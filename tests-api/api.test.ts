@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { spawn, type ChildProcess, execSync } from 'node:child_process'
 import fs from 'node:fs'
+import { institutionArgs, signupArgs } from '../tests/fixtures'
 
 // Sobe o servidor real (Postgres se DATABASE_URL existir; senão arquivo) com os dados de demonstração.
 const PORT = 8799
@@ -31,11 +32,21 @@ class Client {
     expect(v.status).toBe(200)
     return v.body
   }
+  /** Envia um arquivo pelos três passos e devolve o id. */
+  async upload(name = 'documento.pdf', content = '%PDF-1.4 teste') {
+    const body = Buffer.from(content)
+    const st = await this.req('/api/upload/start', { method: 'POST', body: JSON.stringify({ name, type: 'application/pdf', size: body.length }) })
+    expect(st.status).toBe(200)
+    expect((await this.req(st.body.upload.url, { method: 'PUT', body, headers: st.body.upload.headers })).status).toBe(200)
+    const up = await this.req('/api/upload/finish', { method: 'POST', body: JSON.stringify({ fileId: st.body.fileId }) })
+    expect(up.status).toBe(200)
+    return up.body.fileId as string
+  }
   action(name: string, args: unknown, extra: Record<string, unknown> = {}) { return this.req('/api/action', { method: 'POST', body: JSON.stringify({ name, args, ...extra }) }) }
 }
 
 beforeAll(async () => {
-  if (DB_URL) execSync(`psql "${DB_URL}" -c "drop table if exists records, files, auth_codes, rate_hits cascade; drop sequence if exists cblp_seq"`, { stdio: 'ignore' })
+  if (DB_URL) execSync(`psql "${DB_URL}" -c "drop table if exists records, files, auth_codes, rate_hits cascade; drop sequence if exists cblp_seq, cblp_ord"`, { stdio: 'ignore' })
   else { fs.rmSync(DATA, { force: true }); fs.rmSync(DATA.replace(/\.json$/, '.extra.json'), { force: true }) }
   await start()
 }, 60_000)
@@ -72,11 +83,11 @@ describe('API do App CBLP', () => {
     expect(r.status).toBe(200)
     const id = r.body.result as string
     expect(r.body.db.demands.some((d: { id: string }) => d.id === id)).toBe(true)
-    const forbidden = await ana.action('assignDemand', { id, sectorId: 's_atend', assigneeId: 'p_ana' })
+    const forbidden = await ana.action('assignDemand', { id, sectorId: 's_sec', assigneeId: 'p_ana' })
     expect(forbidden.status).toBe(403)
     const ju = new Client(); const sj = await ju.login('juliana.prado@cblp.org.br')
     expect(sj.db.demands.find((d: { id: string }) => d.id === id).status).toBe('aberta')
-    expect((await ju.action('assignDemand', { id, sectorId: 's_atend', assigneeId: 'p_juliana' })).status).toBe(200)
+    expect((await ju.action('assignDemand', { id, sectorId: 's_sec', assigneeId: 'p_juliana' })).status).toBe(200)
   })
 
   it('representante só atua em nome da instituição que representa', async () => {
@@ -103,14 +114,20 @@ describe('API do App CBLP', () => {
     const up = await ana.req('/api/upload/finish', { method: 'POST', body: JSON.stringify({ fileId: st.body.fileId }) })
     expect(up.status).toBe(200)
     const fileId = up.body.fileId
-    expect((await ana.action('upsertDocument', { docId: 'doc2', ownerKind: 'pessoa', ownerId: 'p_ana', type: 'Atestado médico de aptidão', fileName: 'atestado.pdf', size: up.body.size, fileId, validUntil: '2027-11-01' })).status).toBe(200)
+    expect((await ana.action('upsertDocument', { docId: 'doc2', ownerKind: 'pessoa', ownerId: 'p_ana', type: 'Atestado médico ou declaração de saúde', fileName: 'atestado.pdf', size: up.body.size, fileId, validUntil: '2027-11-01' })).status).toBe(200)
     expect((await ana.req(`/api/files/${fileId}`)).status).toBe(200)
     const rafael = new Client(); await rafael.login('rafael.nogueira@cblp.org.br')
-    expect((await rafael.req(`/api/files/${fileId}`)).status).toBe(200) // Registro analisa
+    expect((await rafael.req(`/api/files/${fileId}`)).status).toBe(200) // Secretaria confere
     const lucas = new Client(); await lucas.login('lucas.alves@email.com')
     expect((await lucas.req(`/api/files/${fileId}`)).status).toBe(403)
     const roberto = new Client(); await roberto.login('presidencia@flperj.org.br')
-    expect((await roberto.req(`/api/files/${fileId}`)).status).toBe(403) // dado de saúde
+    expect((await roberto.req(`/api/files/${fileId}`)).status).toBe(403) // a federação vê só se foi conferido
+    const doc = (await roberto.req('/api/state')).body.db.documents.find((d: { id: string }) => d.id === 'doc2')
+    expect(doc).toMatchObject({ status: 'em_analise', redacted: true, versions: [] })
+    // cada abertura fica registrada, com autor e IP
+    const seen = (await ana.req('/api/state')).body.db.accessLog.filter((a: { docId: string; actorId: string }) => a.docId === 'doc2' && a.actorId === 'p_rafael')
+    expect(seen[0]).toMatchObject({ action: 'visualizou', ownerId: 'p_ana' })
+    expect(seen[0].ip).toBeTruthy()
     expect((await ana.req('/api/upload/start', { method: 'POST', body: JSON.stringify({ name: 'virus.exe', type: 'application/x-msdownload', size: 10 }) })).status).toBe(400)
     expect((await ana.req('/api/upload/start', { method: 'POST', body: JSON.stringify({ name: 'grande.pdf', type: 'application/pdf', size: 11 * 1024 * 1024 }) })).status).toBe(400)
     // outra pessoa não consegue enviar no lugar de quem iniciou, nem concluir um envio que não chegou
@@ -127,17 +144,103 @@ describe('API do App CBLP', () => {
     expect((await new Client().req('/api/verificar/CBLP-CERT-7Q2K-91XA')).body.kind).toBe('Certificado')
   })
 
-  it('cadastro exige e-mail confirmado por código', async () => {
+  it('arquivo de outra pessoa não pode ser anexado ao próprio documento', async () => {
+    const ana = new Client(); await ana.login('anabeatriz.costa@email.com')
+    const id = await ana.upload()
+    const lucas = new Client(); await lucas.login('lucas.alves@email.com')
+    const args = { ownerKind: 'pessoa', ownerId: 'p_lucas', type: 'Outro documento', fileName: 'x.pdf', size: 1 }
+    expect((await lucas.action('upsertDocument', { ...args, fileId: id })).status).toBe(400)
+    expect((await lucas.action('upsertDocument', { ...args, fileId: 'f_naoexiste' })).status).toBe(400)
+    expect((await lucas.action('upsertDocument', args)).status).toBe(400)
+    expect((await lucas.action('addDemandEvent', { id: 'd1', kind: 'anexo', visibility: 'publica', attachment: { fileName: 'x.pdf', size: 1, docId: id } })).status).toBeGreaterThanOrEqual(400)
+    expect((await lucas.req(`/api/files/${id}`)).status).toBe(403)
+  })
+
+  it('cadastro completo: e-mail confirmado, arquivos, vínculo, análise e aprovação', async () => {
+    const email = 'novo.atleta@email.com'
+    const args = signupArgs(4, { email, n: 700 })
     const novo = new Client()
-    const args = { name: 'Atleta Novo Teste', birth: '2000-02-02', email: 'novo.atleta@email.com', phone: '21999990000', city: 'Niterói', uf: 'RJ', profile: 4, institutionId: 'i_forca' }
     expect((await novo.action('signup', args)).status).toBe(403)
-    const v = await novo.login('novo.atleta@email.com')
+    expect((await novo.req('/api/upload/start', { method: 'POST', body: JSON.stringify({ name: 'a.pdf', type: 'application/pdf', size: 5 }) })).status).toBe(401)
+    const v = await novo.login(email)
     expect(v.userId).toBeNull()
-    expect((await novo.action('signup', { ...args, email: 'outro@email.com' })).status).toBe(403)
+    // com o e-mail confirmado já dá para escolher o treinador, sem outros dados pessoais
+    const carlos = v.db.people.find((p: { id: string }) => p.id === 'p_carlos')
+    expect(carlos).toMatchObject({ name: 'Carlos Menezes', email: '', phone: '' })
+    expect((await novo.action('signup', { ...args, person: { ...args.person, email: 'outro@email.com' } })).status).toBe(403)
+    expect((await novo.action('signup', args)).status).toBe(400) // sem os arquivos
+    for (const d of args.docs!) d.fileId = await novo.upload(d.fileName)
     const ok = await novo.action('signup', args)
-    expect(ok.status).toBe(200)
-    expect(ok.body.userId).toBeTruthy()
-    expect(ok.body.db.people.find((p: { id: string }) => p.id === ok.body.userId).status).toBe('pendente')
+    expect(ok.body.error).toBeUndefined()
+    const id = ok.body.userId as string
+    expect(ok.body.db.people.find((p: { id: string }) => p.id === id).status).toBe('pendente')
+    const consents = ok.body.db.consents.filter((x: { personId: string }) => x.personId === id)
+    expect(consents.map((x: { kind: string }) => x.kind).sort()).toEqual(['privacidade', 'uso'])
+    expect(consents[0].ip).toBeTruthy()
+    // a conta criada continua dona dos arquivos
+    expect((await novo.req(`/api/files/${args.docs![0].fileId}`)).status).toBe(200)
+
+    const secretaria = new Client(); await secretaria.login('rafael.nogueira@cblp.org.br')
+    expect((await secretaria.action('openReview', { kind: 'pessoa', id })).status).toBe(400) // falta o clube confirmar
+    const clube = new Client(); const sc = await clube.login('secretaria@forcacarioca.com.br')
+    const vinc = sc.db.vinculos.find((x: { personId: string }) => x.personId === id)
+    expect(sc.db.documents.filter((d: { ownerId: string }) => d.ownerId === id).every((d: { redacted?: boolean }) => d.redacted)).toBe(true)
+    expect((await clube.action('setVinculoStatus', { id: vinc.id, to: 'ativo' })).status).toBe(200)
+    expect((await clube.action('setReviewStatus', { kind: 'pessoa', id, to: 'ativo' })).status).toBe(403)
+
+    expect((await secretaria.action('openReview', { kind: 'pessoa', id })).status).toBe(200)
+    expect((await secretaria.action('setReviewStatus', { kind: 'pessoa', id, to: 'ativo' })).status).toBe(400) // nada conferido
+    let st = (await secretaria.req('/api/state')).body.db
+    for (const d of st.documents.filter((x: { ownerId: string; status: string }) => x.ownerId === id && x.status === 'em_analise')) expect((await secretaria.action('reviewDocument', { docId: d.id, to: 'aprovado' })).status).toBe(200)
+    for (const key of ['identidade', 'categoria', 'perfil', 'responsavel']) await secretaria.action('checkItem', { kind: 'pessoa', id, key, ok: true })
+    const done = await secretaria.action('setReviewStatus', { kind: 'pessoa', id, to: 'ativo' })
+    expect(done.body.error).toBeUndefined()
+    st = (await novo.req('/api/state')).body.db
+    expect(st.people.find((p: { id: string }) => p.id === id).status).toBe('ativo')
+    expect(st.grants.find((g: { personId: string }) => g.personId === id).status).toBe('ativo')
+  })
+
+  it('instituição com representante se cadastra e acompanha a própria situação', async () => {
+    const email = 'rita@x.com'
+    const args = institutionArgs(9, { email })
+    const c = new Client(); await c.login(email)
+    for (const d of args.docs!) d.fileId = await c.upload(d.fileName)
+    const r = await c.action('signup', args)
+    expect(r.body.error).toBeUndefined()
+    const inst = r.body.db.institutions.find((i: { shortName: string }) => i.shortName === 'AT LPO')
+    expect(inst).toMatchObject({ status: 'pendente', cnpj: args.institution!.cnpj })
+    expect((await c.req(`/api/files/${args.docs![0].fileId}`)).status).toBe(200)
+    const flp = new Client(); await flp.login('presidencia@flperj.org.br')
+    expect((await flp.action('confirmInstitution', { id: inst.id })).status).toBe(200)
+  })
+
+  it('revogar o aviso de privacidade suspende o cadastro e encerra a sessão', async () => {
+    const c = new Client(); const s = await c.login('novo.atleta@email.com')
+    const x = s.db.consents.find((k: { kind: string }) => k.kind === 'privacidade')
+    const r = await c.action('revokeConsent', { id: x.id, reason: 'Não quero mais participar' })
+    expect(r.status).toBe(200)
+    expect(r.body.userId).toBeNull()
+    expect(r.body.db.people).toHaveLength(0)
+    expect((await c.req('/api/state')).body.userId).toBeNull()
+  })
+
+  it('texto com emoji cortado e caractere nulo não derruba a gravação', async () => {
+    const ana = new Client(); await ana.login('anabeatriz.costa@email.com')
+    const r = await ana.action('createDemand', { flow: 'atendimento', type: 't_duvida', subject: 'Emoji cortado \ud83d aqui', description: 'Nulo \u0000 no meio do texto', priority: 'normal' })
+    expect(r.status).toBe(200)
+  })
+
+  it('o código tem cinco tentativas mesmo com chamadas simultâneas, e vale uma vez', async () => {
+    const c = new Client(); const email = 'lucas.alves@email.com'
+    const code = (await c.req('/api/auth/code', { method: 'POST', body: JSON.stringify({ email }) })).body.devCode
+    const wrong = code === '000000' ? '111111' : '000000'
+    const send = (k: string) => new Client().req('/api/auth/verify', { method: 'POST', body: JSON.stringify({ email, code: k }) })
+    const res = await Promise.all(Array.from({ length: 12 }, () => send(wrong)))
+    expect(res.filter((r) => r.status === 400).length).toBeLessThanOrEqual(4)
+    expect((await send(code)).status).toBe(429)
+    const again = (await c.req('/api/auth/code', { method: 'POST', body: JSON.stringify({ email }) })).body.devCode
+    const two = await Promise.all([send(again), send(again)])
+    expect(two.filter((r) => r.status === 200)).toHaveLength(1)
   })
 
   it('dados continuam após reiniciar o servidor', async () => {
@@ -147,8 +250,15 @@ describe('API do App CBLP', () => {
     expect(s.db.people.some((p: { email: string }) => p.email === 'novo.atleta@email.com')).toBe(true)
   }, 60_000)
 
-  it.runIf(!!DB_URL)('o banco recusa alterar ou apagar registros de auditoria', () => {
-    expect(() => execSync(`psql "${DB_URL}" -v ON_ERROR_STOP=1 -c "delete from records where collection = 'audit'"`, { stdio: 'pipe' })).toThrow()
-    expect(() => execSync(`psql "${DB_URL}" -v ON_ERROR_STOP=1 -c "update records set data = '{}' where collection = 'audit'"`, { stdio: 'pipe' })).toThrow()
+  it.runIf(!!DB_URL)('o banco recusa alterar ou apagar auditoria, acessos e aceites', () => {
+    const sql = (q: string) => execSync(`psql "${DB_URL}" -v ON_ERROR_STOP=1`, { input: q, stdio: 'pipe' })
+    for (const col of ['audit', 'accessLog', 'consents']) {
+      expect(() => sql(`delete from records where collection = '${col}'`)).toThrow()
+      expect(() => sql(`update records set data = '{}' where collection = '${col}'`)).toThrow()
+      expect(() => sql(`update records set deleted = true where collection = '${col}'`)).toThrow()
+    }
+    // a revogação é anotada uma vez, sem mexer no resto
+    expect(() => sql(`update records set data = data || '{"version":"9.9","revokedAt":"x"}' where collection = 'consents' and not data ? 'revokedAt'`)).toThrow()
+    expect(() => sql(`update records set data = data || '{"revokedAt":"y"}' where collection = 'consents' and data ? 'revokedAt'`)).toThrow()
   })
 })

@@ -109,7 +109,7 @@ export const useApp = create<AppState>()(persist((set, get) => {
 
   async function send(name: ActionName, args: unknown, actingInstitutionId?: string) {
     const r = await api.action(name, args, { actingInstitutionId, online: true })
-    set({ db: r.db, lastSyncAt: r.serverTime })
+    set({ db: r.db, lastSyncAt: r.serverTime, ...(r.userId === null ? { userId: null, actingInstitutionId: undefined } : {}) })
     return r.result
   }
 

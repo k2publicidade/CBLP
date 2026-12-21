@@ -22,6 +22,8 @@ export const config = {
   supabaseKey: env.SUPABASE_SERVICE_ROLE_KEY ?? '',
   bucket: env.SUPABASE_BUCKET ?? 'arquivos',
   sessionSecret: required('SESSION_SECRET', 'dev-secret-troque-em-producao-0123456789abcdef'),
+  /** O servidor está atrás de um proxy que informa o IP de quem acessa? Na Vercel, sempre. Em outros casos, só com TRUST_PROXY=true. */
+  trustProxy: !!env.VERCEL || env.TRUST_PROXY === 'true',
   publicUrl: (env.PUBLIC_URL ?? (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : `http://localhost:${env.PORT ?? 8787}`)).replace(/\/$/, ''),
   /** Outras origens autorizadas (ex.: endereço *.vercel.app além do domínio próprio). */
   allowedOrigins: [...(env.ALLOWED_ORIGINS ?? '').split(','), env.VERCEL_URL ? `https://${env.VERCEL_URL}` : '', env.VERCEL_BRANCH_URL ? `https://${env.VERCEL_BRANCH_URL}` : ''].map((s) => s.trim()).filter(Boolean),

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { spawn, type ChildProcess, execSync } from 'node:child_process'
-import { seedPeople } from '../src/data/seed'
+import { seedPeople } from '../src/data/seedCadastro'
 
 // Simula a Vercel: duas instâncias do servidor, sem memória compartilhada, no mesmo Postgres.
 const DB_URL = process.env.TEST_DATABASE_URL ?? ''
@@ -26,7 +26,7 @@ const state = async (port: number, cookie: string) => (await (await fetch(`http:
 
 describe.runIf(!!DB_URL)('várias instâncias no mesmo banco (como na Vercel)', () => {
   beforeAll(async () => {
-    execSync(`psql "${DB_URL}" -c "drop table if exists records, files, auth_codes, rate_hits cascade; drop sequence if exists cblp_seq"`, { stdio: 'ignore' })
+    execSync(`psql "${DB_URL}" -c "drop table if exists records, files, auth_codes, rate_hits cascade; drop sequence if exists cblp_seq, cblp_ord"`, { stdio: 'ignore' })
     await Promise.all(PORTS.map(up)) // as duas sobem juntas: só uma pode criar e preencher o banco
   }, 60_000)
   afterAll(() => { procs.forEach((p) => p.kill()) })
@@ -44,8 +44,10 @@ describe.runIf(!!DB_URL)('várias instâncias no mesmo banco (como na Vercel)', 
     const id = (await r.json()).result
     expect((await state(PORTS[1], juB)).demands.some((d: { id: string }) => d.id === id)).toBe(true)
     // e a instância B decide sobre ela sem esperar
-    expect((await post(PORTS[1], juB, { name: 'assignDemand', args: { id, sectorId: 's_atend', assigneeId: 'p_juliana' } })).status).toBe(200)
+    expect((await post(PORTS[1], juB, { name: 'assignDemand', args: { id, sectorId: 's_sec', assigneeId: 'p_juliana' } })).status).toBe(200)
     expect((await state(PORTS[0], anaA)).demands.find((d: { id: string }) => d.id === id).status).toBe('atendimento')
+    const order = async (p: number, k: string) => (await state(p, k)).demands.map((d: { id: string }) => d.id)
+    expect(await order(PORTS[0], anaA)).toEqual(await order(PORTS[1], await login(PORTS[1], 'anabeatriz.costa@email.com')))
   })
 
   it('40 gravações simultâneas nas duas instâncias: nada se perde e os protocolos não se repetem', async () => {

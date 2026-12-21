@@ -21,6 +21,7 @@
     "server:dev": "tsx watch server/index.ts",
     "server:start": "node server-dist/index.mjs",
     "build:server": "esbuild server/index.ts --bundle --platform=node --format=esm --target=node20 --outfile=server-dist/index.mjs --packages=external",
+    "build:vercel": "esbuild server/vercel.ts --bundle --platform=node --format=esm --target=node20 --outfile=api/_app.mjs --packages=external",
     "build:app": "tsc --noEmit && vite build --mode server",
     "test:api": "vitest run --config vitest.api.config.ts",
     "test:e2e:servidor": "playwright test --config playwright.server.config.ts",
@@ -57,6 +58,6 @@
     "vitest": "^2.1.8"
   },
   "engines": {
-    "node": ">=20"
+    "node": "22.x"
   }
 }

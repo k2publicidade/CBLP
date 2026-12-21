@@ -44,7 +44,7 @@ export function DocVersions({ doc }: { doc: DocumentRec }) {
       <List>{[...doc.versions].reverse().map((v) => (
         <Row key={v.v} title={`Versão ${v.v} · ${v.fileName}`} subtitle={`${bytes(v.size)} · ${dateTime(v.at)} · por ${personName(v.by)}${v.note ? ' · ' + v.note : ''}`}
           trailing={server
-            ? v.fileId ? <a className="flex items-center gap-1 text-[13px] font-semibold text-primary" href={`${API_URL}/api/files/${v.fileId}`} target="_blank" rel="noreferrer">Abrir<ExternalLink size={14} /></a> : undefined
+            ? v.fileId ? <span className="flex items-center gap-4 text-[13px] font-semibold text-primary"><a className="flex items-center gap-1" href={`${API_URL}/api/files/${v.fileId}`} target="_blank" rel="noreferrer">Abrir<ExternalLink size={14} /></a><a href={`${API_URL}/api/files/${v.fileId}?baixar=1`}>Baixar</a></span> : undefined
             : <button className="flex items-center gap-1 text-[13px] font-semibold text-primary" onClick={() => { if (act('logDocAccess', { docId: doc.id, action: 'visualizou' }) !== false) setOpen(open?.v === v.v ? null : v) }}>{open?.v === v.v ? 'Fechar' : 'Abrir'}<Eye size={15} /></button>} />
       ))}</List>
       {open && (

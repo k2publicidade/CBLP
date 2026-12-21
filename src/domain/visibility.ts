@@ -15,6 +15,19 @@ export function publicDb(db: Db): Db {
   }
 }
 
+/** E-mail confirmado, cadastro em andamento: além do público, o nome dos treinadores de cada entidade para a escolha. */
+export function signupDb(db: Db): Db {
+  const pub = publicDb(db)
+  const open = new Set(pub.institutions.map((i) => i.id))
+  const coaches = db.vinculos.filter((v) => v.kind === 'treinador' && v.status === 'ativo' && open.has(v.institutionId) && db.people.some((p) => p.id === v.personId && p.status === 'ativo'))
+  const ids = new Set(coaches.map((v) => v.personId))
+  return {
+    ...pub,
+    vinculos: coaches.map((v) => ({ id: v.id, personId: v.personId, kind: v.kind, institutionId: v.institutionId, status: v.status, start: '', history: [] })),
+    people: db.people.filter((p) => ids.has(p.id)).map((p) => ({ id: p.id, name: p.name, avatarHue: p.avatarHue, cblpId: '', status: 'ativo', statusHistory: [], createdAt: '', birth: '', email: '', phone: '', city: '', uf: '' })),
+  }
+}
+
 export function visibleDb(db: Db, userId: string, actingInstitutionId?: string): Db {
   if (!userId) return publicDb(db)
   const c: P.Ctx = { db, userId, actingInstitutionId }

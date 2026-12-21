@@ -37,7 +37,7 @@ export function Competicoes() {
             <div className="flex items-start gap-3">
               <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-gold text-gold-ink"><Trophy size={21} /></span>
               <div className="min-w-0 flex-1"><div className="font-display text-[19px] font-semibold leading-tight">{k.name}</div><div className="mt-0.5 text-[13px] text-muted">{LEVEL[k.level]}{k.uf ? ` · ${k.uf}` : ''} · {k.city} · {period(k)}</div>
-                <div className="mt-2 flex flex-wrap gap-1.5"><StatusPill k={k} />{mine.map((e) => <Pill key={e.id} tone={e.status === 'inscrita' ? 'primary' : 'warn'}>{e.personId === c.userId ? '' : `${personName(e.personId).split(' ')[0]}: `}{e.result ? `${e.result.total} kg` : e.called ? 'convocação' : e.status === 'inscrita' ? 'inscrição confirmada' : 'aguarda a entidade'}</Pill>)}{ref && <Pill tone="info">{ref.role}</Pill>}{asks > 0 && <Pill tone="warn">{asks} pedido(s) para responder</Pill>}</div>
+                <div className="mt-2 flex flex-wrap gap-1.5"><StatusPill k={k} />{mine.map((e) => <Pill key={e.id} tone={e.status === 'inscrita' ? 'primary' : 'warn'}>{e.personId === c.userId ? '' : `${personName(e.personId).split(' ')[0]}: `}{e.result ? `${e.result.total} kg` : e.called ? 'Convocação' : e.status === 'inscrita' ? 'Inscrição confirmada' : 'Aguarda a entidade'}</Pill>)}{ref && <Pill tone="info">{ref.role}</Pill>}{asks > 0 && <Pill tone="warn">{asks} pedido(s) para responder</Pill>}</div>
               </div>
             </div>
           </Card>

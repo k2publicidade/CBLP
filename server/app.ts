@@ -3,14 +3,15 @@
 // num servidor Node (desenvolvimento, Docker) e em funções serverless (Vercel).
 import crypto from 'node:crypto'
 import { Hono, type Context } from 'hono'
+import { getConnInfo } from '@hono/node-server/conninfo'
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
 import { config, isDevMail } from './config'
 import type { Storage } from './storage'
 import type { Blobs } from './blobs'
 import { issueCode, checkCode, sendCodeEmail, signSession, readSession, SESSION_COOKIE, sessionTtl, type SessionPayload } from './auth'
 import { type Db, seedDb, productionBaseDb } from '../src/data/db'
-import { apply, Forbidden, Invalid, ACTIONS, type ActionName, type ActionCtx } from '../src/domain/actions'
-import { visibleDb } from '../src/domain/visibility'
+import { apply, expireRegistrations, Forbidden, Invalid, ACTIONS, type ActionName, type ActionCtx } from '../src/domain/actions'
+import { signupDb, visibleDb } from '../src/domain/visibility'
 import { verify } from '../src/domain/verification'
 import * as P from '../src/data/permissions'
 
@@ -65,7 +66,12 @@ export function createApp(storage: Storage, blobs: Blobs) {
     await next()
   })
 
-  const ip = (c: Context) => c.req.header('x-real-ip') ?? c.req.header('x-forwarded-for')?.split(',')[0].trim() ?? 'local'
+  /** IP de quem acessa. Os cabeçalhos do proxy só valem quando existe um proxy confiável na frente: de outro modo qualquer um os inventa. */
+  const ip = (c: Context) => {
+    const proxied = config.trustProxy ? c.req.header('x-real-ip') ?? c.req.header('x-forwarded-for')?.split(',')[0].trim() : undefined
+    if (proxied) return proxied.slice(0, 60)
+    try { return getConnInfo(c).remote.address ?? 'local' } catch { return 'local' }
+  }
   async function limited(c: Context, key: string, max: number, windowSec: number) {
     if (config.testMode) return false
     return (await storage.hit(`${key}:${ip(c)}`, windowSec)) > max
@@ -87,7 +93,36 @@ export function createApp(storage: Storage, blobs: Blobs) {
     return p.id
   }
 
-  const ctx = (userId: string, acting?: string): ActionCtx => ({ userId, actingInstitutionId: acting, online: true, now: new Date().toISOString(), uid })
+  const ctx = (c: Context, userId: string, acting?: string): ActionCtx => ({ userId, actingInstitutionId: acting, online: true, now: new Date().toISOString(), uid, ip: ip(c) })
+
+  /** Vencimentos (atestado, registro, filiação) valem a partir da data: conferidos na leitura, no máximo a cada 10 minutos por instância. */
+  let expiredAt = 0
+  async function readDb(c: Context) {
+    const db = await storage.read()
+    if (Date.now() - expiredAt < 600_000) return db
+    expiredAt = Date.now()
+    const run = (d: Db) => { const draft = { ...d }; expireRegistrations(draft, ctx(c, '')); return { db: draft, changed: (Object.keys(draft) as (keyof Db)[]).filter((k) => draft[k] !== d[k]), result: undefined } }
+    if (!run(db).changed.length) return db
+    await storage.write(run)
+    return storage.read()
+  }
+
+  /** Dono dos envios: a conta ou, durante o cadastro, o e-mail confirmado. */
+  const uploader = (c: Context, db: Db) => { const u = currentUser(c, db); if (u) return u; const e = session(c)?.signupEmail; return e ? `signup:${e}` : null }
+
+  /** Todo arquivo citado numa ação precisa existir, ter chegado inteiro e ser de quem está agindo. O tamanho gravado é o conferido. */
+  async function checkFiles(name: ActionName, args: unknown, owner: string) {
+    const a = (args ?? {}) as { docs?: { fileId?: string; size?: number }[]; fileId?: string; size?: number; attachment?: { fileId?: string; docId?: string; size?: number } }
+    const items: { id?: string; set: (size: number) => void }[] = []
+    if (name === 'signup') (Array.isArray(a.docs) ? a.docs : []).forEach((d) => items.push({ id: d?.fileId, set: (n) => { d.size = n } }))
+    if (name === 'upsertDocument') items.push({ id: a.fileId, set: (n) => { a.size = n } })
+    if ((name === 'createDemand' || name === 'addDemandEvent') && a.attachment) { const t = a.attachment; items.push({ id: name === 'createDemand' ? t.fileId : t.docId, set: (n) => { t.size = n } }) }
+    for (const it of items) {
+      const meta = typeof it.id === 'string' ? await storage.fileGet(it.id) : null
+      if (!meta || meta.status !== 'ok' || meta.ownerId !== owner) throw new Invalid('Envie o arquivo de novo: o anterior não foi recebido.')
+      it.set(meta.size)
+    }
+  }
   const stateFor = (db: Db, userId: string | null, acting?: string) => ({ userId, db: visibleDb(db, userId ?? '', acting), serverTime: new Date().toISOString() })
 
   app.get('/api/health', async (c) => c.json({ ok: await storage.health(), storage: storage.kind, files: blobs.kind, env: config.appEnv, time: new Date().toISOString() }))
@@ -96,13 +131,13 @@ export function createApp(storage: Storage, blobs: Blobs) {
   app.get('/api/demo', async (c) => {
     if (!(config.showCodes && config.demoData)) return c.json({ accounts: [] })
     const db = await storage.read()
-    return c.json({ accounts: db.people.filter((p) => p.status === 'ativo').map((p) => ({ id: p.id, name: p.name, email: p.email })) })
+    return c.json({ accounts: db.people.filter((p) => !BLOCKED.includes(p.status)).map((p) => ({ id: p.id, name: p.name, email: p.email })) })
   })
 
   app.get('/api/state', async (c) => {
-    const db = await storage.read()
+    const db = await readDb(c)
     const userId = currentUser(c, db)
-    if (!userId) return c.json({ ...stateFor(db, null), signupEmail: session(c)?.signupEmail ?? null })
+    if (!userId) { const e = session(c)?.signupEmail; return c.json({ ...stateFor(db, null), ...(e ? { db: signupDb(db) } : {}), signupEmail: e ?? null }) }
     const acting = c.req.query('acting')
     return c.json(stateFor(db, userId, acting && P.representedInstitutions(db, userId).some((i) => i.id === acting) ? acting : undefined))
   })
@@ -129,15 +164,15 @@ export function createApp(storage: Storage, blobs: Blobs) {
     if (r === 'expired') return c.json({ error: 'Código expirado. Peça um novo.' }, 400)
     if (r === 'locked') return c.json({ error: 'Muitas tentativas erradas. Peça um novo código.' }, 429)
     if (r === 'invalid') return c.json({ error: 'Código incorreto.' }, 400)
-    const db = await storage.read()
+    const db = await readDb(c)
     const person = db.people.find((p) => p.email.toLowerCase() === e)
     if (person && BLOCKED.includes(person.status)) return c.json({ error: 'Este cadastro está bloqueado. Fale com a CBLP pelo e-mail de atendimento.' }, 403)
     if (!person) {
       setSession(c, { signupEmail: e }) // e-mail confirmado, sem conta: libera o cadastro com este e-mail
-      return c.json({ userId: null, signupEmail: e, db: visibleDb(db, ''), serverTime: new Date().toISOString() })
+      return c.json({ userId: null, signupEmail: e, db: signupDb(db), serverTime: new Date().toISOString() })
     }
     setSession(c, { uid: person.id }, isAdminAccount(db, person.id))
-    await storage.write((d) => apply(d, ctx(person.id), 'log', { action: 'Entrou no aplicativo', target: person.name }))
+    await storage.write((d) => apply(d, ctx(c, person.id), 'log', { action: 'Entrou no aplicativo', target: person.name }))
     return c.json(stateFor(await storage.read(), person.id))
   })
 
@@ -152,15 +187,20 @@ export function createApp(storage: Storage, blobs: Blobs) {
     const s = session(c)
     if (name === 'signup') {
       // Cadastro só com e-mail confirmado por código, e com o mesmo e-mail.
-      const args = body.args as { email?: string }
-      if (!s?.signupEmail || String(args?.email ?? '').toLowerCase() !== s.signupEmail) return c.json({ error: 'Confirme seu e-mail antes de criar a conta.' }, 403)
+      const args = body.args as { person?: { email?: string } }
+      if (!s?.signupEmail || String(args?.person?.email ?? '').trim().toLowerCase() !== s.signupEmail) return c.json({ error: 'Confirme seu e-mail antes de criar a conta.' }, 403)
       userId = ''
     } else if (!userId) return c.json({ error: 'Sua sessão terminou. Entre de novo.' }, 401)
     const acting = body.actingInstitutionId && userId && P.representedInstitutions(db0, userId).some((i) => i.id === body.actingInstitutionId) ? body.actingInstitutionId : undefined
     try {
-      const out = await storage.write((db) => apply(db, ctx(userId!, acting), name, body.args as never))
-      if (name === 'signup') { userId = out as string; setSession(c, { uid: userId }) }
-      return c.json({ result: out ?? null, ...stateFor(await storage.read(), userId, acting) })
+      const owner = name === 'signup' ? `signup:${s!.signupEmail}` : userId!
+      await checkFiles(name, body.args, owner)
+      const out = await storage.write((db) => apply(db, ctx(c, userId!, acting), name, body.args as never))
+      if (name === 'signup') { userId = out as string; await storage.fileReassign(owner, userId); setSession(c, { uid: userId }) }
+      const db = await storage.read()
+      // Quem revogou um termo obrigatório ou encerrou o próprio registro sai na mesma hora.
+      if (BLOCKED.includes(db.people.find((p) => p.id === userId)?.status ?? '')) { deleteCookie(c, SESSION_COOKIE, { path: '/' }); return c.json({ result: out ?? null, ...stateFor(db, null) }) }
+      return c.json({ result: out ?? null, ...stateFor(db, userId, acting) })
     } catch (e) {
       if (e instanceof Forbidden) return c.json({ error: e.message }, 403)
       if (e instanceof Invalid) return c.json({ error: e.message }, 400)
@@ -173,7 +213,7 @@ export function createApp(storage: Storage, blobs: Blobs) {
 
   app.post('/api/upload/start', async (c) => {
     const db = await storage.read()
-    const userId = currentUser(c, db)
+    const userId = uploader(c, db)
     if (!userId) return c.json({ error: 'Entre com sua conta.' }, 401)
     if (await limited(c, 'upload', 60, 60 * 60)) return c.json({ error: 'Muitos envios seguidos. Tente mais tarde.' }, 429)
     const b = await c.req.json<{ name?: string; type?: string; size?: number }>().catch(() => ({} as { name?: string; type?: string; size?: number }))
@@ -191,27 +231,32 @@ export function createApp(storage: Storage, blobs: Blobs) {
   app.put('/api/upload/local/:id', async (c) => {
     if (!blobs.putLocal) return c.json({ error: 'Rota indisponível.' }, 404)
     const db = await storage.read()
-    const userId = currentUser(c, db)
+    const userId = uploader(c, db)
     const meta = await storage.fileGet(c.req.param('id'))
     if (!userId || !meta || meta.ownerId !== userId || meta.status !== 'pendente') return c.json({ error: 'Envio não autorizado.' }, 403)
     const buf = await c.req.arrayBuffer()
-    if (buf.byteLength === 0 || buf.byteLength > meta.size) return c.json({ error: 'Tamanho diferente do informado.' }, 400)
+    if (buf.byteLength !== meta.size) return c.json({ error: 'Tamanho diferente do informado.' }, 400)
     await blobs.putLocal(meta.id, buf)
     return c.json({ ok: true })
   })
 
   app.post('/api/upload/finish', async (c) => {
     const db = await storage.read()
-    const userId = currentUser(c, db)
+    const userId = uploader(c, db)
     if (!userId) return c.json({ error: 'Entre com sua conta.' }, 401)
     const { fileId } = await c.req.json<{ fileId?: string }>().catch(() => ({ fileId: '' }))
     const meta = fileId ? await storage.fileGet(fileId) : null
     if (!meta || meta.ownerId !== userId) return c.json({ error: 'Arquivo não encontrado.' }, 404)
-    const size = await blobs.stat(meta.id)
-    if (!size) return c.json({ error: 'O arquivo não chegou. Tente enviar de novo.' }, 400)
-    if (size > meta.size) return c.json({ error: 'Tamanho diferente do informado.' }, 400)
-    await storage.fileMarkOk(meta.id, size)
-    return c.json({ fileId: meta.id, size, fileName: meta.name })
+    if (meta.status === 'ok') return c.json({ fileId: meta.id, size: meta.size, fileName: meta.name })
+    const got = await blobs.stat(meta.id)
+    if (!got) return c.json({ error: 'O arquivo não chegou. Tente enviar de novo.' }, 400)
+    // O endereço de envio aceita qualquer conteúdo: o que não for o arquivo autorizado é apagado.
+    if (got.size !== meta.size || (got.mime && got.mime.split(';')[0].trim().toLowerCase() !== meta.mime)) {
+      await blobs.remove(meta.id)
+      return c.json({ error: 'O arquivo recebido é diferente do informado. Envie de novo.' }, 400)
+    }
+    await storage.fileMarkOk(meta.id, got.size)
+    return c.json({ fileId: meta.id, size: got.size, fileName: meta.name })
   })
 
   app.get('/api/files/:id', async (c) => {
@@ -223,16 +268,21 @@ export function createApp(storage: Storage, blobs: Blobs) {
     if (!meta || meta.status !== 'ok') return c.json({ error: 'Arquivo não encontrado.' }, 404)
     // Mesmo controle do registro principal: o arquivo só sai se o documento ou a demanda que o cita é visível.
     const v = visibleDb(db, userId)
-    const allowed = meta.ownerId === userId || v.documents.some((d) => d.versions.some((x) => x.fileId === id)) || v.demands.some((d) => d.events.some((e) => e.attachment?.docId === id))
+    const doc = db.documents.find((d) => d.versions.some((x) => x.fileId === id))
+    const inDemand = db.demands.some((d) => d.events.some((e) => e.attachment?.docId === id))
+    const allowed = v.documents.some((d) => d.versions.some((x) => x.fileId === id)) || v.demands.some((d) => d.events.some((e) => e.attachment?.docId === id)) || (!doc && !inDemand && meta.ownerId === userId)
     if (!allowed) return c.json({ error: 'Sem permissão para este arquivo.' }, 403)
-    return blobs.open(id, meta.name, meta.mime)
+    const download = c.req.query('baixar') === '1'
+    // Cada abertura de documento fica registrada: quem, quando e de qual IP. Sem o registro, o arquivo não sai.
+    if (doc) await storage.write((d) => apply(d, ctx(c, userId), 'logDocAccess', { docId: doc.id, action: download ? 'baixou' : 'visualizou' }))
+    return blobs.open(id, meta.name, meta.mime, download)
   })
 
   // ---------------- conferência pública ----------------
 
   app.get('/api/verificar/:code', async (c) => {
     if (await limited(c, 'verificar', 60, 60)) return c.json({ error: 'Muitas consultas. Tente em instantes.' }, 429)
-    return c.json(verify(await storage.read(), c.req.param('code')))
+    return c.json(verify(await readDb(c), c.req.param('code')))
   })
 
   app.notFound((c) => c.json({ error: 'Rota não encontrada.' }, 404))

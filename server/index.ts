@@ -1,5 +1,5 @@
 // Servidor Node do App CBLP (desenvolvimento local e imagem Docker): API + arquivos do PWA.
-// Na Vercel a mesma API roda como função (api/index.ts) e a própria Vercel entrega o PWA.
+// Na Vercel a mesma API roda como função (server/vercel.ts) e a própria Vercel entrega o PWA.
 import fs from 'node:fs'
 import path from 'node:path'
 import { Hono } from 'hono'

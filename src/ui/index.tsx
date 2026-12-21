@@ -118,7 +118,7 @@ export function Button({ variant = 'primary', size = 'md', full, icon, children,
   }
   const s = { sm: 'h-9 px-3 text-[13px] rounded-lg gap-1.5', md: 'h-11 px-4 text-[15px] rounded-xl gap-2', lg: 'h-[52px] px-5 text-[16px] rounded-xl gap-2' }[size]
   return (
-    <button {...rest} className={cx('inline-flex shrink-0 items-center justify-center font-semibold transition active:scale-[.98] disabled:opacity-45 disabled:active:scale-100', v[variant], s, full && 'w-full', className)}>
+    <button {...rest} className={cx('inline-flex items-center justify-center font-semibold transition active:scale-[.98] disabled:opacity-45 disabled:active:scale-100', v[variant], s, full ? 'w-full' : 'shrink-0', className)}>
       {icon}
       {children}
     </button>

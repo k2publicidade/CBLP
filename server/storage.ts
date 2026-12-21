@@ -21,22 +21,36 @@ export interface Storage {
   write<T>(fn: WriteFn<T>): Promise<T>
   codeGet(email: string): Promise<CodeRec | null>
   codeSet(email: string, rec: CodeRec): Promise<void>
-  codeTry(email: string): Promise<void>
-  codeDelete(email: string): Promise<void>
+  /** Conta uma tentativa e devolve o código, ou null se não há código ou se as tentativas acabaram. */
+  codeTake(email: string, max: number): Promise<CodeRec | null>
+  /** Apaga o código conferido. Devolve false se outra chamada já o usou. */
+  codeDelete(email: string, hash: string): Promise<boolean>
   /** Conta uma tentativa na janela (em segundos) e devolve o total da janela. */
   hit(key: string, windowSec: number): Promise<number>
   fileCreate(meta: FileMeta): Promise<void>
   fileGet(id: string): Promise<FileMeta | null>
   fileMarkOk(id: string, size: number): Promise<void>
+  /** Passa os arquivos enviados durante o cadastro para a conta criada. */
+  fileReassign(from: string, to: string): Promise<void>
   health(): Promise<boolean>
   close(): Promise<void>
 }
 
 /** Coleções exibidas da mais recente para a mais antiga. */
-const NEWEST_FIRST = new Set<keyof Db>(['audit', 'notifications', 'demands', 'announcements', 'imports', 'executions'])
+const NEWEST_FIRST = new Set<keyof Db>(['audit', 'notifications', 'demands', 'announcements', 'imports', 'executions', 'consents', 'accessLog', 'attendances'])
+/** Só inclusão: o que já está gravado nunca é reescrito nem apagado. */
+const APPEND_ONLY = new Set<string>(['audit', 'accessLog'])
 const LOCK_KEY = 724_001
 type Row = { id: string }
-const stamp = (r: Record<string, unknown>) => String(r.at ?? r.createdAt ?? r.enrolledAt ?? '')
+const stamp = (r: Record<string, unknown>) => String(r.createdAt ?? r.at ?? r.enrolledAt ?? '')
+const newestFirst = (a: Row, b: Row) => { const x = stamp(a as never), y = stamp(b as never); return x === y ? (a.id < b.id ? 1 : -1) : x < y ? 1 : -1 }
+
+/** O Postgres recusa o caractere nulo e metades de emoji cortado: saem do texto antes de gravar. */
+export function toJson(v: unknown): string {
+  const s = JSON.stringify(v)
+  if (!/\\u(0000|d[89a-f])/i.test(s)) return s
+  return JSON.stringify(v, (_, x) => (typeof x === 'string' ? x.replace(/\u0000|\p{Surrogate}/gu, '') : x))
+}
 
 /** Fila simples: evita que duas operações da mesma instância mexam na cópia em memória ao mesmo tempo. */
 function mutex() {
@@ -78,21 +92,24 @@ export class PgStorage implements Storage {
       idleTimeoutMillis: 10_000,
       ssl: remote ? { rejectUnauthorized: false } : undefined,
     })
+    // Conexão parada que o banco encerrou: sem este tratamento o processo inteiro cairia.
+    this.pool.on('error', (e) => console.error('[cblp] conexão com o banco encerrada', e.message))
   }
 
   async init(seed: () => Db) {
     const c = await this.pool.connect()
     try {
-      const { rows } = await c.query<{ ok: string | null }>("select to_regclass('public.records') as ok")
-      if (!rows[0].ok) await c.query(SCHEMA_SQL)
+      // Tudo dentro da trava: instâncias que sobem juntas não criam as tabelas ao mesmo tempo.
       await c.query('begin')
       await c.query('select pg_advisory_xact_lock($1)', [LOCK_KEY])
+      const { rows } = await c.query<{ ok: string | null }>("select to_regclass('public.records') as ok")
+      if (!rows[0].ok) await c.query(SCHEMA_SQL)
       const n = await c.query<{ n: string }>('select count(*)::text as n from records')
       if (n.rows[0].n === '0') {
         const db = seed()
         for (const col of COLLECTIONS) {
           const list = db[col] as unknown as Row[]
-          if (list.length) await this.upsert(c, col, list.map((r) => ({ id: r.id, json: JSON.stringify(r) })))
+          if (list.length) await this.upsert(c, col, list.map((r) => ({ id: r.id, json: toJson(r) })))
         }
         console.log('[cblp] banco novo preenchido')
       }
@@ -126,12 +143,13 @@ export class PgStorage implements Storage {
       }
       this.seq = Math.max(this.seq, Number(r.seq))
     }
+    for (const k of touched) if (NEWEST_FIRST.has(k as keyof Db)) db[k].sort(newestFirst)
     this.db = db as unknown as Db
   }
 
   private async sync(c: pg.PoolClient | pg.Pool) {
     if (!this.db) {
-      const { rows } = await c.query<{ collection: string; id: string; data: Row; deleted: boolean; seq: string }>('select collection, id, data, deleted, seq::text from records')
+      const { rows } = await c.query<{ collection: string; id: string; data: Row; deleted: boolean; seq: string }>('select collection, id, data, deleted, seq::text from records order by ord')
       const db = emptyDb() as unknown as Record<string, Row[]>
       this.rows.clear(); this.seq = 0
       for (const r of rows) {
@@ -140,7 +158,7 @@ export class PgStorage implements Storage {
         db[r.collection].push(r.data)
         this.rows.set(this.key(r.collection, r.id), JSON.stringify(r.data))
       }
-      for (const k of NEWEST_FIRST) (db[k] as unknown as Record<string, unknown>[]).sort((a, b) => stamp(b).localeCompare(stamp(a)))
+      for (const k of NEWEST_FIRST) (db[k] as unknown as Row[]).sort(newestFirst)
       this.db = db as unknown as Db
       return
     }
@@ -158,7 +176,7 @@ export class PgStorage implements Storage {
       const part = items.slice(i, i + 500)
       const { rows } = await c.query<{ seq: string }>(
         `insert into records (collection, id, data)
-         select $1, x.id, x.data::jsonb from unnest($2::text[], $3::text[]) as x(id, data)
+         select $1, x.id, x.data::jsonb from unnest($2::text[], $3::text[]) with ordinality as x(id, data, n) order by x.n
          on conflict (collection, id) do update set data = excluded.data, deleted = false, seq = nextval('cblp_seq'), updated_at = now()
          returning seq::text`,
         [col, part.map((p) => p.id), part.map((p) => p.json)],
@@ -185,13 +203,13 @@ export class PgStorage implements Storage {
           const keep = new Set<string>()
           for (const r of list) {
             const k = this.key(col, r.id); keep.add(k)
-            const json = JSON.stringify(r)
+            const json = toJson(r)
             if (this.rows.get(k) === json) continue
-            if (col === 'audit' && this.rows.has(k)) continue // auditoria nunca é reescrita
+            if (APPEND_ONLY.has(col) && this.rows.has(k)) continue
             changed.push({ id: r.id, json }); newRows.set(k, json)
           }
           if (changed.length) maxSeq = Math.max(maxSeq, ...(await this.upsert(c, col, changed)))
-          if (col !== 'audit') {
+          if (!APPEND_ONLY.has(col) && col !== 'consents') {
             const gone = [...this.rows.keys()].filter((k) => k.startsWith(`${col}\u0000`) && !keep.has(k)).map((k) => k.split('\u0000')[1])
             if (gone.length) {
               const { rows } = await c.query<{ seq: string }>("update records set deleted = true, seq = nextval('cblp_seq'), updated_at = now() where collection = $1 and id = any($2) returning seq::text", [col, gone])
@@ -220,8 +238,11 @@ export class PgStorage implements Storage {
   async codeSet(email: string, r: CodeRec) {
     await this.pool.query('insert into auth_codes (email, hash, expires_at, tries, sent_at) values ($1, $2, to_timestamp($3 / 1000.0), $4, to_timestamp($5 / 1000.0)) on conflict (email) do update set hash = excluded.hash, expires_at = excluded.expires_at, tries = excluded.tries, sent_at = excluded.sent_at', [email, r.hash, r.expiresAt, r.tries, r.sentAt])
   }
-  async codeTry(email: string) { await this.pool.query('update auth_codes set tries = tries + 1 where email = $1', [email]) }
-  async codeDelete(email: string) { await this.pool.query('delete from auth_codes where email = $1', [email]) }
+  async codeTake(email: string, max: number) {
+    const { rowCount } = await this.pool.query('update auth_codes set tries = tries + 1 where email = $1 and tries < $2', [email, max])
+    return rowCount ? this.codeGet(email) : null
+  }
+  async codeDelete(email: string, hash: string) { return !!(await this.pool.query('delete from auth_codes where email = $1 and hash = $2', [email, hash])).rowCount }
   async hit(key: string, windowSec: number) {
     const { rows } = await this.pool.query<{ hits: number }>(
       `insert into rate_hits (key, hits, window_start) values ($1, 1, now())
@@ -239,6 +260,7 @@ export class PgStorage implements Storage {
     return (rows[0] as FileMeta) ?? null
   }
   async fileMarkOk(id: string, size: number) { await this.pool.query("update files set status = 'ok', size = $2 where id = $1", [id, size]) }
+  async fileReassign(from: string, to: string) { await this.pool.query('update files set owner_id = $2 where owner_id = $1', [from, to]) }
   async health() { try { await this.pool.query('select 1'); return true } catch { return false } }
   async close() { await this.pool.end() }
 }
@@ -271,8 +293,8 @@ export class FileStorage implements Storage {
   write<T>(fn: WriteFn<T>) { return this.lock(async () => { const out = fn(this.db!); this.db = out.db; this.persist(); return out.result }) }
   async codeGet(email: string) { return this.extra.codes[email] ?? null }
   async codeSet(email: string, r: CodeRec) { this.extra.codes[email] = r; this.persist() }
-  async codeTry(email: string) { const r = this.extra.codes[email]; if (r) { r.tries++; this.persist() } }
-  async codeDelete(email: string) { delete this.extra.codes[email]; this.persist() }
+  async codeTake(email: string, max: number) { const r = this.extra.codes[email]; if (!r || r.tries >= max) return null; r.tries++; this.persist(); return { ...r } }
+  async codeDelete(email: string, hash: string) { if (this.extra.codes[email]?.hash !== hash) return false; delete this.extra.codes[email]; this.persist(); return true }
   async hit(key: string, windowSec: number) {
     const now = Date.now(); const r = this.hits.get(key)
     if (!r || now - r.t > windowSec * 1000) { this.hits.set(key, { n: 1, t: now }); return 1 }
@@ -281,6 +303,7 @@ export class FileStorage implements Storage {
   async fileCreate(m: FileMeta) { this.extra.files[m.id] = m; this.persist() }
   async fileGet(id: string) { return this.extra.files[id] ?? null }
   async fileMarkOk(id: string, size: number) { const m = this.extra.files[id]; if (m) { m.status = 'ok'; m.size = size; this.persist() } }
+  async fileReassign(from: string, to: string) { Object.values(this.extra.files).forEach((m) => { if (m.ownerId === from) m.ownerId = to }); this.persist() }
   async health() { return true }
   async close() {}
 }

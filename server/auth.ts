@@ -22,13 +22,14 @@ export async function issueCode(st: Storage, email: string): Promise<{ code: str
 
 export async function checkCode(st: Storage, email: string, code: string): Promise<'ok' | 'invalid' | 'expired' | 'locked'> {
   const key = email.toLowerCase()
-  const rec = await st.codeGet(key)
-  if (!rec || Date.now() > rec.expiresAt) { if (rec) await st.codeDelete(key); return 'expired' }
-  if (rec.tries >= MAX_TRIES) return 'locked'
-  await st.codeTry(key)
+  // A tentativa é contada antes de conferir, numa operação só: chamadas simultâneas não ganham tentativas extras.
+  const rec = await st.codeTake(key, MAX_TRIES)
+  if (!rec) return (await st.codeGet(key)) ? 'locked' : 'expired'
+  if (Date.now() > rec.expiresAt) { await st.codeDelete(key, rec.hash); return 'expired' }
   const a = Buffer.from(rec.hash), b = Buffer.from(h(`${key}:${String(code).trim()}`))
-  if (a.length === b.length && crypto.timingSafeEqual(a, b)) { await st.codeDelete(key); return 'ok' }
-  return rec.tries + 1 >= MAX_TRIES ? 'locked' : 'invalid'
+  // O código vale uma vez: só quem consegue apagá-lo entra.
+  if (a.length === b.length && crypto.timingSafeEqual(a, b)) return (await st.codeDelete(key, rec.hash)) ? 'ok' : 'expired'
+  return rec.tries >= MAX_TRIES ? 'locked' : 'invalid'
 }
 
 let transport: nodemailer.Transporter | null = null
