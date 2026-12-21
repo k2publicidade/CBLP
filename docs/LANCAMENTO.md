@@ -48,7 +48,7 @@
 
 ### Definições do briefing ("Definições antes da implementação")
 9. **Cadastro:** campos obrigatórios, documentos exigidos por perfil, regras de filiação e de representação de menores. O app usa padrões razoáveis que podem ser ajustados.
-10. **Demandas:** setores e catálogo de assuntos com prazos. O app vem com 10 setores e 14 tipos (lista em `src/data/seed.ts`).
+10. **Demandas:** setores e catálogo de assuntos com prazos. O app vem com 10 setores e 15 tipos (lista em `src/data/seed.ts`).
 11. **Treinamento:** limites de vídeo (sugerido 60 s / 100 MB) e alcance da comissão técnica.
 12. **Cursos:** usar o próprio app (recomendado) ou integrar uma plataforma externa.
 

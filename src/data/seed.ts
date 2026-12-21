@@ -140,6 +140,7 @@ export const seedDemandTypes: DemandType[] = [
   { id: 't_integ', name: 'Integridade e antidopagem', sectorId: 's_integ', slaDays: 5, description: 'Denúncias, conduta e curso antidopagem' },
   { id: 't_lgpd', name: 'Meus dados pessoais (LGPD)', sectorId: 's_jur', slaDays: 15, description: 'Acesso, correção ou eliminação de dados. Resposta em até 15 dias' },
   { id: 't_duvida', name: 'Dúvida ou orientação', sectorId: 's_sec', slaDays: 2, description: 'Perguntas gerais sobre procedimentos' },
+  { id: 't_outros', name: 'Outras demandas', sectorId: 's_sec', slaDays: 5, description: 'Qualquer assunto que não esteja nesta lista' },
   { id: 't_doc', name: 'Envio de documento', sectorId: 's_sec', slaDays: 5, description: 'Pedido da CBLP para envio de documento' },
   { id: 't_susp', name: 'Pedido de suspensão', sectorId: 's_sec', slaDays: 2, description: 'Pedido de Integridade e Compliance à Secretaria' },
   { id: 't_int', name: 'Tarefa interna', sectorId: 's_sec', slaDays: 3, description: 'Tarefa entre setores' },

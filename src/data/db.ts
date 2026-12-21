@@ -51,6 +51,13 @@ export const seedDb = (): Db => JSON.parse(JSON.stringify({
   consents: S.seedConsents, accessLog: S.seedAccessLog, competitions: S.seedCompetitions, entries: S.seedEntries, messages: S.seedMessages, attendances: S.seedAttendances,
 }))
 
+/** Dados salvos por uma versão anterior da demonstração: acrescenta os assuntos de demanda criados depois, na ordem atual. */
+export const completarAssuntos = (db: Db): Db => {
+  const salvos = db.demandTypes ?? []
+  if (S.seedDemandTypes.every((t) => salvos.some((x) => x.id === t.id))) return db
+  return { ...db, demandTypes: [...S.seedDemandTypes.map((t) => salvos.find((x) => x.id === t.id) ?? { ...t }), ...salvos.filter((x) => !S.seedDemandTypes.some((t) => t.id === x.id))] }
+}
+
 /** Dados de referência para um banco de produção novo: estrutura institucional, setores, tipos de demanda e biblioteca. */
 export const productionBaseDb = (): Db => {
   const s = seedDb()
