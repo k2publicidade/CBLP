@@ -1,14 +1,16 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import { ShieldCheck, WifiOff, Sun, ChevronLeft, ScanLine, CircleAlert, CheckCircle2, XCircle } from 'lucide-react'
 import { useApp } from '../../data/store'
 import { api } from '../../data/backend'
-const verifyRemoteShape = () => ({ ok: false }) as { ok: boolean; kind?: string; rows?: [string, string][]; note?: string; outdated?: boolean }
 import { useCtx, useGo } from '../../nav'
-import { activeGrants } from '../../data/permissions'
+import { activeGrants, allGrants, wardsOf } from '../../data/permissions'
+import { sportCategory } from '../../data/categorias'
+import { type VerifyResult, validity, verify, verifyCode } from '../../domain/verification'
 import { PROFILES, SITUACAO } from '../../data/labels'
 import type { Person, RoleGrant } from '../../data/types'
-import { Avatar, Banner, Button, Field, Input, Screen, Segmented } from '../../ui'
+import { Avatar, Banner, Button, Chips, Field, Input, Screen, Segmented } from '../../ui'
+import { personName } from '../../ui/domain'
 import { date, dateTime, ago, cx } from '../../data/util'
 
 export function useQr(text: string, dark = '#0B1E3A') {
@@ -19,14 +21,10 @@ export function useQr(text: string, dark = '#0B1E3A') {
   return svg
 }
 
-/** Token de verificação: muda quando a situação muda; a conferência mostra só o mínimo necessário. */
-export const verifyCode = (p: Person, g: RoleGrant) => `${p.cblpId}-${g.profile}${p.status.slice(0, 2).toUpperCase()}`
-
-function validity(db: ReturnType<typeof useCtx>['db'], p: Person, g: RoleGrant) {
-  const inst = db.institutions.find((i) => i.id === g.institutionId)
-  const medical = db.documents.find((d) => d.ownerId === p.id && d.type.startsWith('Atestado'))
-  const dates = [inst?.affiliation?.validUntil, (g.profile === 3 || g.profile === 4) ? medical?.validUntil : undefined].filter(Boolean) as string[]
-  return dates.sort()[0]
+/** Funções com carteirinha: as ativas e, para avisar que não vale, as vencidas ou suspensas. */
+function cards(db: ReturnType<typeof useCtx>['db'], id: string) {
+  const active = activeGrants(db, id)
+  return active.length ? active : allGrants(db, id).filter((g) => g.status === 'vencido' || g.status === 'suspenso')
 }
 
 export function Carteirinha() {
@@ -34,8 +32,11 @@ export function Carteirinha() {
   const go = useGo()
   const online = useApp((s) => s.online)
   const lastSyncAt = useApp((s) => s.lastSyncAt)
-  const p = c.db.people.find((x) => x.id === c.userId)!
-  const grants = activeGrants(c.db, p.id).filter((g) => g.profile !== 1 && g.profile !== 2 ? true : true)
+  // O responsável também mostra a carteirinha de quem representa.
+  const holders = [c.userId, ...wardsOf(c)].filter((id) => cards(c.db, id).length)
+  const [who, setWho] = useState(holders[0] ?? c.userId)
+  const p = c.db.people.find((x) => x.id === who)!
+  const grants = cards(c.db, p.id)
   const [gid, setGid] = useState(grants[0]?.id)
   const g = grants.find((x) => x.id === gid) ?? grants[0]
   const [bright, setBright] = useState(false)
@@ -44,20 +45,20 @@ export function Carteirinha() {
     return (
       <Screen title="Carteirinha" back>
         <Banner tone="warn" title="Carteirinha indisponível">
-          {p.status === 'pendente' || p.status === 'complementacao' ? 'A identificação digital é liberada quando o seu cadastro e o seu perfil forem aprovados.' : 'Sua conta não tem um perfil ativo com identificação digital. Responsáveis legais acessam a carteirinha da pessoa representada.'}
+          {['pendente', 'em_analise', 'complementacao'].includes(p.status) ? 'A identificação digital é liberada quando o seu cadastro e o seu perfil forem aprovados.' : 'Sua conta não tem um perfil ativo com identificação digital. Responsáveis legais acessam a carteirinha da pessoa representada.'}
         </Banner>
       </Screen>
     )
   }
   const inst = c.db.institutions.find((i) => i.id === g.institutionId)
-  const vinc = c.db.vinculos.find((v) => v.personId === p.id && v.institutionId === g.institutionId && v.status === 'ativo')
   const until = validity(c.db, p, g)
   const blocked = p.status !== 'ativo' || g.status !== 'ativo'
 
   return (
     <Screen title="Carteirinha" back subtitle="Mostre esta tela para comprovar sua identificação na CBLP.">
+      {holders.length > 1 && <Chips value={who} onChange={(x) => { setWho(x); setGid('') }} options={holders.map((id) => ({ value: id, label: id === c.userId ? 'Eu' : personName(id).split(' ')[0] }))} />}
       {grants.length > 1 && <Segmented value={g.id} onChange={setGid} options={grants.map((x) => ({ value: x.id, label: PROFILES[x.profile].short }))} />}
-      <IdCard p={p} g={g} instName={inst?.name ?? ''} category={vinc?.category} until={until} blocked={blocked} bright={bright} />
+      <IdCard p={p} g={g} instName={inst?.name ?? ''} category={g.profile === 3 || g.profile === 4 ? sportCategory(p) || undefined : g.profile === 6 ? g.data?.nivel : undefined} until={until} blocked={blocked} bright={bright} />
       {!online ? (
         <Banner tone="warn" icon={<WifiOff size={19} />} title={`Sem conexão · última atualização ${ago(lastSyncAt)}`}>
           A carteirinha mostra a situação de {dateTime(lastSyncAt)}. A conferência pelo QR precisa de conexão para confirmar a situação atual.
@@ -87,15 +88,15 @@ export function IdCard({ p, g, instName, category, until, blocked, bright }: { p
         <span className="rounded-full bg-gold px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-gold-ink">{PROFILES[g.profile].name}</span>
       </div>
       <div className="relative flex gap-4 px-5 pb-4 pt-4">
-        <Avatar name={p.name} hue={p.avatarHue} size={64} />
+        {p.photo ? <img src={p.photo} alt={`Foto de ${p.name}`} className="h-[88px] w-[66px] shrink-0 rounded-xl object-cover ring-2 ring-white/20" /> : <Avatar name={p.name} hue={p.avatarHue} size={64} />}
         <div className="min-w-0 flex-1">
-          <div className="font-display text-[22px] font-bold leading-tight">{p.name}</div>
+          <div className="font-display text-[22px] font-bold leading-tight">{p.socialName || p.name}</div>
           <div className="mt-0.5 font-mono text-[13px] text-brand-ink/70">{p.cblpId}</div>
           <div className="mt-1 text-[13px] leading-snug text-brand-ink/80">{instName}</div>
         </div>
       </div>
       <div className="relative grid grid-cols-3 gap-px border-t border-white/10 bg-white/10 text-[11px]">
-        {[['Situação', SITUACAO[blocked ? (p.status === 'ativo' ? g.status : p.status) : 'ativo'].label], [category ? 'Categoria' : 'Âmbito', category ?? (g.scope ? g.scope[0].toUpperCase() + g.scope.slice(1) : '—')], ['Vigência', until ? `até ${date(until)}` : 'Indeterminada']].map(([k, v]) => (
+        {[['Situação', SITUACAO[blocked ? (p.status === 'ativo' ? g.status : p.status) : 'ativo'].label], [category ? (g.profile === 6 ? 'Nível' : 'Categoria') : 'Âmbito', category ?? (g.scope ? g.scope[0].toUpperCase() + g.scope.slice(1) : '—')], ['Vigência', until ? `até ${date(until)}` : 'Indeterminada']].map(([k, v]) => (
           <div key={k} className="bg-brand px-3 py-2.5"><div className="uppercase tracking-wider text-brand-ink/55">{k}</div><div className="mt-0.5 text-[13px] font-semibold">{v}</div></div>
         ))}
       </div>
@@ -123,33 +124,14 @@ export function Verificar({ code: initial, onClose }: { code?: string; onClose?:
   const [code, setCode] = useState(initial ?? '')
   const [checked, setChecked] = useState(initial ?? '')
   const server = useApp((s) => s.mode === 'server')
-  const [remote, setRemote] = useState<ReturnType<typeof verifyRemoteShape> | null>(null)
+  const [remote, setRemote] = useState<VerifyResult | null>(null)
   useEffect(() => {
     if (!server || !checked.trim()) { setRemote(null); return }
     let alive = true
-    api.verifyPublic(checked.trim()).then((r) => { if (alive) setRemote(r as never) }, () => { if (alive) setRemote({ ok: false } as never) })
+    api.verifyPublic(checked.trim()).then((r) => { if (alive) setRemote(r as VerifyResult) }, () => { if (alive) setRemote({ ok: false }) })
     return () => { alive = false }
   }, [checked, server])
-  const local = useMemo(() => {
-    const q = checked.trim().toUpperCase()
-    if (!q) return null
-    if (q.startsWith('CBLP-CERT-')) {
-      const cert = db.certificates.find((x) => x.code === q)
-      if (!cert) return { ok: false as const }
-      const person = db.people.find((x) => x.id === cert.personId)!
-      const course = db.courses.find((x) => x.id === cert.courseId)!
-      return { ok: cert.status !== 'invalidado', kind: 'Certificado', rows: [['Titular', abbrev(person.name)], ['Curso', course.title], ['Carga horária', `${cert.hours} h`], ['Emitido em', date(cert.issuedAt)], ['Situação', cert.status === 'valido' ? 'Válido' : cert.status === 'corrigido' ? 'Válido (corrigido)' : 'Invalidado']] as [string, string][], note: cert.statusNote }
-    }
-    const m = q.match(/^(CBLP-\d{6})-(\d)([A-Z]{2})$/)
-    if (!m) return { ok: false as const }
-    const person = db.people.find((x) => x.cblpId === m[1])
-    const g = person && db.grants.find((x) => x.personId === person.id && x.profile === Number(m[2]))
-    if (!person || !g) return { ok: false as const }
-    const current = verifyCode(person, g)
-    const valid = person.status === 'ativo' && g.status === 'ativo'
-    const inst = db.institutions.find((i) => i.id === g.institutionId)
-    return { ok: valid, outdated: current !== q, kind: 'Carteirinha', rows: [['Titular', abbrev(person.name)], ['Função', PROFILES[g.profile].name], ['Instituição', inst?.shortName ?? '—'], ['Situação', SITUACAO[person.status === 'ativo' ? g.status : person.status].label], ['Vigência', validity(db, person, g) ? `até ${date(validity(db, person, g))}` : 'Indeterminada']] as [string, string][] }
-  }, [checked, db])
+  const local = checked.trim() ? verify(db, checked) : null
   const result = server ? remote : local
 
   const body = (
@@ -157,7 +139,7 @@ export function Verificar({ code: initial, onClose }: { code?: string; onClose?:
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); setChecked(code) }}>
         <Field label="Código da carteirinha ou do certificado" htmlFor="verify-code"><div className="flex gap-2"><Input id="verify-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="CBLP-024318-4AT" className="font-mono uppercase" /><Button type="submit">Conferir</Button></div></Field>
       </form>
-      {!initial && <div className="flex flex-wrap gap-2 text-[12.5px]"><span className="text-muted">Exemplos:</span>{['CBLP-024318-4AT', 'CBLP-CERT-7Q2K-91XA', 'CBLP-000000-4AT'].map((x) => <button key={x} className="font-mono font-semibold text-primary" onClick={() => { setCode(x); setChecked(x) }}>{x}</button>)}</div>}
+      {!initial && !server && <div className="flex flex-wrap gap-2 text-[12.5px]"><span className="text-muted">Exemplos:</span>{['CBLP-024318-4AT', 'CBLP-CERT-7Q2K-91XA', 'CBLP-000000-4AT'].map((x) => <button key={x} className="font-mono font-semibold text-primary" onClick={() => { setCode(x); setChecked(x) }}>{x}</button>)}</div>}
       {!online && <Banner tone="warn" title="Sem conexão">A conferência precisa de conexão para confirmar a situação atual. Nenhum resultado antigo é mostrado como verificação.</Banner>}
       {online && result && (result.ok === false && !('rows' in result) ? (
         <div className="flex flex-col items-center gap-2 rounded-2xl border border-danger/30 bg-danger-soft p-6 text-center"><XCircle size={34} className="text-danger" /><div className="font-display text-[20px] font-bold">Código não encontrado</div><p className="text-[13.5px] text-muted">Confira se o código foi digitado corretamente. Se o problema continuar, a identificação não é válida.</p></div>
@@ -188,9 +170,4 @@ export function Verificar({ code: initial, onClose }: { code?: string; onClose?:
     )
   }
   return <Screen title="Conferir autenticidade" back>{body}</Screen>
-}
-
-const abbrev = (name: string) => {
-  const parts = name.replace(/^(Dra?\.)\s+/, '').split(' ')
-  return parts.map((x, i) => (i === 0 ? x : x.length <= 2 ? '' : x[0] + '.')).filter(Boolean).join(' ')
 }

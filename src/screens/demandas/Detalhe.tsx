@@ -6,7 +6,7 @@ import {
 import { useApp } from '../../data/store'
 import { API_URL } from '../../data/backend'
 import { useCtx, useGo } from '../../nav'
-import { canSeeInternalNotes, canViewDemand, has, isStaff } from '../../data/permissions'
+import { canSeeInternalNotes, canViewDemand, canWorkDemand, has, isStaff } from '../../data/permissions'
 import { DEMAND_FLOW, DEMAND_STATUS } from '../../data/labels'
 import type { Demand, DemandEvent, DemandStatus, Priority } from '../../data/types'
 import {
@@ -51,7 +51,7 @@ function Bubble({ e, mine }: { e: DemandEvent; mine: boolean }) {
   const internal = e.visibility === 'interna'
   return (
     <div className={cx('flex gap-2', mine && 'flex-row-reverse')}>
-      <Avatar name={author?.name ?? '?'} hue={author?.avatarHue} size={30} />
+      <Avatar name={author?.name ?? '?'} hue={author?.avatarHue} photo={author?.photo} size={30} />
       <div className={cx('flex max-w-[82%] flex-col', mine && 'items-end')}>
         <div className="mb-0.5 text-[12px] text-muted">{mine ? 'Você' : author?.name} · {date(e.at) === date(new Date().toISOString()) ? time(e.at) : dateTime(e.at)}</div>
         <div className={cx('rounded-2xl px-3.5 py-2.5 text-[14.5px] leading-snug [overflow-wrap:anywhere]',
@@ -98,7 +98,7 @@ export function DemandaDetalhe({ id }: { id: string }) {
   const [pendingFile, setPendingFile] = useState<{ name: string; size: number; fileId?: string } | null>(null)
 
   // Triagem
-  const [sectorId, setSectorId] = useState(d?.sectorId ?? c.db.demandTypes.find((t) => t.id === d?.type)?.sectorId ?? 's_atend')
+  const [sectorId, setSectorId] = useState(d?.sectorId ?? c.db.demandTypes.find((t) => t.id === d?.type)?.sectorId ?? 's_sec')
   const [assigneeId, setAssigneeId] = useState(d?.assigneeId ?? '')
   const [priority, setPriority] = useState<Priority>(d?.priority ?? 'normal')
   // Encaminhamento / decisão
@@ -131,6 +131,8 @@ export function DemandaDetalhe({ id }: { id: string }) {
   const isParent = children.length > 0
   const parent = d.parentId ? c.db.demands.find((x) => x.id === d.parentId) : undefined
   const waitingOnMe = d.status === 'aguardando_complemento' && (isAuthor || isRecipient) && !staff
+  // Quem é da equipe mas não executa esta demanda só consulta (Presidência, outros setores).
+  const works = canWorkDemand(c, d)
 
   const visibleEvents = d.events.filter((e) => e.visibility === 'publica' || notesAllowed)
   const messages = visibleEvents.filter((e) => (e.kind === 'mensagem' || (e.kind === 'anexo')) && e.visibility === 'publica')
@@ -164,7 +166,9 @@ export function DemandaDetalhe({ id }: { id: string }) {
 
   const canCancelOwn = !staff && isAuthor && d.flow === 'atendimento' && open
 
-  const footer = open || staff ? (
+  const footer = staff && !works ? (
+    <p className="text-center text-[13px] text-muted">Consulta. Quem executa é o setor {sector?.name ?? 'Secretaria'}{d.assigneeId ? `, com ${personName(d.assigneeId)}` : ''}.</p>
+  ) : open || staff ? (
     <div className="flex flex-col gap-2">
       {waitingOnMe && <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-warn"><CircleHelp size={14} />{isRecipient ? 'Envie sua resposta para concluir o pedido' : 'Envie o que foi pedido para retomar o atendimento'}</div>}
       {staff && open && (
@@ -196,7 +200,7 @@ export function DemandaDetalhe({ id }: { id: string }) {
 
   return (
     <Screen title={d.subject} back eyebrow={DEMAND_FLOW[d.flow].label}
-      actions={staff ? <IconButton label="Ações da demanda" onClick={() => setAction('menu')}><MoreHorizontal size={22} /></IconButton> : canCancelOwn ? <Button size="sm" variant="ghost" onClick={() => setAction('cancel')}>Cancelar</Button> : undefined}
+      actions={works ? <IconButton label="Ações da demanda" onClick={() => setAction('menu')}><MoreHorizontal size={22} /></IconButton> : canCancelOwn ? <Button size="sm" variant="ghost" onClick={() => setAction('cancel')}>Cancelar</Button> : undefined}
       subtitle={
         <div className="flex flex-col gap-2">
           <span className="font-mono text-[12.5px] text-ink">{d.protocol}</span>

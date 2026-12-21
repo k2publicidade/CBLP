@@ -29,6 +29,10 @@ export const isStaffPerson = (db: Db, personId: string) => activeGrants(db, pers
 export const representedInstitutions = (db: Db, personId: string) =>
   db.representations.filter((r) => r.personId === personId && r.status === 'ativo').map((r) => db.institutions.find((i) => i.id === r.institutionId)!).filter(Boolean)
 
+/** Instituições em que a pessoa é representante, mesmo com o cadastro ainda em análise: acompanha a situação e envia documentos. */
+export const ownInstitutions = (db: Db, personId: string) =>
+  db.representations.filter((r) => r.personId === personId && (r.status === 'ativo' || r.status === 'pendente')).map((r) => db.institutions.find((i) => i.id === r.institutionId)!).filter(Boolean)
+
 /** Âmbito institucional: federação vê a si e às entidades filiadas; entidade vê a si. */
 export function scopeInstitutionIds(c: Ctx): string[] | 'all' {
   if (isStaff(c)) return 'all'
@@ -83,7 +87,7 @@ export function canViewDocument(c: Ctx, d: DocumentRec): boolean {
     if (isStaffPerson(c.db, d.ownerId)) return isGestor(c) || inSector(c, SETOR.secretaria, SETOR.juridico)
     return isStaff(c)
   }
-  if (d.ownerKind === 'instituicao') return isStaff(c) || representedInstitutions(c.db, c.userId).some((i) => i.id === d.ownerId)
+  if (d.ownerKind === 'instituicao') return isStaff(c) || ownInstitutions(c.db, c.userId).some((i) => i.id === d.ownerId)
   return isStaff(c)
 }
 

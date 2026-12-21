@@ -6,6 +6,7 @@ import { useCtx, useNav, useRoute } from './nav'
 import { renderRoute } from './routes'
 import { Toaster } from './ui'
 import { Login } from './screens/auth'
+import { PortaoTermos, usePendingTerms } from './screens/cadastro/Aceites'
 import { cx, ago } from './data/util'
 import type { Route } from './data/types'
 
@@ -16,8 +17,8 @@ const TAB_OF: Partial<Record<Route['name'], string>> = {
   demandas: 'demandas', demanda: 'demandas', 'nova-demanda': 'demandas',
   treinos: 'treinos', sessao: 'treinos', 'registrar-execucao': 'treinos', execucao: 'treinos', 'atleta-treino': 'treinos', plano: 'treinos', 'novo-plano': 'treinos', exercicios: 'treinos',
   cursos: 'cursos', curso: 'cursos', aula: 'cursos', avaliacao: 'cursos', certificado: 'cursos',
-  gestao: 'gestao', cadastros: 'gestao', pessoa: 'gestao', instituicoes: 'gestao', instituicao: 'gestao', importacao: 'gestao', comunicados: 'gestao', 'novo-comunicado': 'gestao', auditoria: 'gestao', indicadores: 'gestao', 'gestao-cursos': 'gestao', 'editar-curso': 'gestao',
-  conta: 'conta', contexto: 'conta', privacidade: 'conta', mais: 'conta',
+  gestao: 'gestao', cadastros: 'gestao', pessoa: 'gestao', instituicoes: 'gestao', instituicao: 'gestao', importacao: 'gestao', comunicados: 'gestao', 'novo-comunicado': 'gestao', auditoria: 'gestao', indicadores: 'gestao', 'gestao-cursos': 'gestao', 'editar-curso': 'gestao', equipe: 'gestao', acessos: 'gestao',
+  conta: 'conta', contexto: 'conta', privacidade: 'conta', mais: 'conta', aceites: 'conta', termo: 'conta',
 }
 
 function useThemeAttr() {
@@ -80,6 +81,7 @@ export default function App() {
   const userId = useApp((s) => s.userId)
   const exists = useApp((s) => s.db.people.some((p) => p.id === s.userId))
   const route = useRoute()
+  const gate = usePendingTerms()
   const tick = useApp((s) => s.tickVideos)
   const stackLen = useNav((s) => s.stack.length)
 
@@ -123,6 +125,8 @@ export default function App() {
           </div>
         ) : !userId || !exists ? (
           <Login />
+        ) : gate && route.name !== 'termo' ? (
+          <main className="relative min-h-0 flex-1"><PortaoTermos personId={gate.personId} kinds={gate.kinds} /></main>
         ) : (
           <>
             <OfflineBar />

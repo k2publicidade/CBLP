@@ -6,6 +6,7 @@ import * as Tr from './screens/treinos'
 import * as Cur from './screens/cursos'
 import * as Ges from './screens/gestao'
 import * as Conta from './screens/conta'
+import * as Ope from './screens/operacao'
 
 /** Tabela de rotas: cada tela recebe a rota já tipada. */
 export function renderRoute(r: Route) {
@@ -49,6 +50,15 @@ export function renderRoute(r: Route) {
     case 'novo-comunicado': return <Ges.NovoComunicado />
     case 'auditoria': return <Ges.Auditoria />
     case 'indicadores': return <Ges.Indicadores />
+    case 'equipe': return <Ges.Equipe />
+    case 'acessos': return <Ges.Acessos />
+    case 'aceites': return <Cad.Aceites />
+    case 'termo': return <Cad.Termo id={r.id} />
+    case 'competicoes': return <Ope.Competicoes />
+    case 'competicao': return <Ope.CompeticaoView id={r.id} />
+    case 'mensagens': return <Ope.Mensagens />
+    case 'conversa': return <Ope.Conversa with={r.with} as={r.as} />
+    case 'atendimentos': return <Ope.Atendimentos />
     case 'conta': return <Conta.Conta />
     case 'mais': return <Conta.Conta />
     case 'contexto': return <Conta.Contexto />

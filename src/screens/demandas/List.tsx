@@ -2,10 +2,10 @@ import { useMemo, useState } from 'react'
 import { Plus, Inbox, Send, Users, Briefcase, PauseCircle, Building2, ChevronRight } from 'lucide-react'
 import { useApp } from '../../data/store'
 import { useCtx, useGo } from '../../nav'
-import { canViewDemand, isStaff, myDemands, sectorOf } from '../../data/permissions'
+import { SETOR, canViewDemand, demandSector, inSector, isGestor, isStaff, myDemands, sectorOf } from '../../data/permissions'
 import { DEMAND_STATUS } from '../../data/labels'
 import type { Demand, DemandStatus } from '../../data/types'
-import { Screen, Section, Button, Chips, Segmented, Search, Empty, Banner, Pill, Progress, Card } from '../../ui'
+import { Screen, Section, Button, Chips, Segmented, Search, Empty, Banner, Pill, Progress, Card, Select } from '../../ui'
 import { DemandPill, PriorityPill, instName, personName } from '../../ui/domain'
 import { ago, cx, dueLabel, normalize } from '../../data/util'
 
@@ -82,6 +82,8 @@ export function Demandas({ tab }: { tab?: string }) {
   const [userTab, setUserTab] = useState<UserTab>(tab === 'pedidos' ? 'pedidos' : 'minhas')
   const [status, setStatus] = useState<StatusFilter>('abertas')
   const mySector = sectorOf(c)
+  const [setor, setSetor] = useState('')
+  const national = isGestor(c) || inSector(c, SETOR.presidencia)
   const sectorName = c.db.sectors.find((s) => s.id === mySector)?.name
 
   const search = (list: Demand[]) => {
@@ -123,10 +125,10 @@ export function Demandas({ tab }: { tab?: string }) {
   )
 
   if (staff) {
-    const list = search(staffLists[staffTab]).sort(byUrgency)
+    const list = search(staffLists[staffTab]).filter((d) => !setor || demandSector(d) === setor).sort(byUrgency)
     const overdue = staffLists.todas.filter((d) => isOpen(d) && !d.slaPaused && dueLabel(d.dueAt).tone === 'danger').length
     return (
-      <Screen title="Demandas" subtitle={sectorName ? `Equipe interna · ${sectorName}` : 'Gestão'} actions={newBtn}>
+      <Screen title="Demandas" subtitle={sectorName ? `${sectorName}${national ? ' · todos os setores' : ''}` : 'Gestão · todos os setores'} actions={newBtn}>
         <div className="grid grid-cols-3 gap-2">
           <button onClick={() => go({ name: 'nova-demanda', flow: 'atendimento' })} className="flex flex-col items-start gap-2 rounded-2xl border border-line bg-surface p-3 text-left text-[13px] font-semibold hover:border-primary/40"><Inbox size={18} className="text-primary" />Nova solicitação</button>
           <button onClick={() => go({ name: 'nova-demanda', flow: 'gestao' })} className="flex flex-col items-start gap-2 rounded-2xl border border-line bg-surface p-3 text-left text-[13px] font-semibold hover:border-primary/40"><Send size={18} className="text-primary" />Pedir a usuários</button>
@@ -140,6 +142,7 @@ export function Demandas({ tab }: { tab?: string }) {
           { value: 'todas', label: 'Todas', count: staffLists.todas.length },
         ]} />
         <Search value={q} onChange={setQ} placeholder="Buscar por protocolo ou assunto" />
+        {national && <Select aria-label="Setor" value={setor} onChange={(e) => setSetor(e.target.value)}><option value="">Todos os setores</option>{c.db.sectors.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>}
         <div className="flex flex-col gap-3">
           {list.length === 0 ? (
             <Empty icon={<Inbox size={22} />} title={staffTab === 'fila' ? 'Fila vazia' : 'Nada por aqui'} text={staffTab === 'fila' ? 'Nenhuma solicitação aguardando triagem.' : 'Nenhuma demanda corresponde a este filtro.'} />

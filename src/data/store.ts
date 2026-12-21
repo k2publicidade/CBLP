@@ -195,7 +195,7 @@ export const useApp = create<AppState>()(persist((set, get) => {
       if (get().mode !== 'server') return
       try {
         const s = await api.state()
-        set({ userId: s.userId, db: s.userId ? s.db : emptyDb(), lastSyncAt: s.serverTime, booting: false, online: true })
+        set({ userId: s.userId, db: s.db, lastSyncAt: s.serverTime, booting: false, online: true })
         if (s.userId && get().outbox.length) await flushOutbox()
       } catch (e) {
         set({ booting: false })

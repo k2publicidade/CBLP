@@ -150,7 +150,8 @@ export function Pill({ tone = 'neutral', children, dot, className }: { tone?: To
   )
 }
 
-export function Avatar({ name, hue = 210, size = 40, ring }: { name: string; hue?: number; size?: number; ring?: boolean }) {
+export function Avatar({ name, hue = 210, size = 40, ring, photo }: { name: string; hue?: number; size?: number; ring?: boolean; photo?: string }) {
+  if (photo) return <img src={photo} alt="" className={cx('inline-block shrink-0 rounded-full object-cover', ring && 'ring-2 ring-surface')} style={{ width: size, height: size }} />
   return (
     <span
       className={cx('inline-grid shrink-0 place-items-center rounded-full font-display font-semibold text-white', ring && 'ring-2 ring-surface')}
@@ -251,13 +252,15 @@ export function Checkbox({ checked, onChange, label, id, description }: { checke
 
 /** Seleção de arquivo. No modo servidor o arquivo é enviado na hora e volta com `fileId`; na demonstração também há um arquivo de exemplo. */
 export type PickedFile = { name: string; size: number; fileId?: string }
-export function FilePick({ onFile, accept, label = 'Escolher arquivo', sample = 'documento-exemplo.pdf', id }: { onFile: (f: PickedFile) => void; accept?: string; label?: string; sample?: string; id: string }) {
-  const [file, setFile] = useState<PickedFile | null>(null)
+export function FilePick({ onFile, onRaw, value, accept, label = 'Escolher arquivo', sample = 'documento-exemplo.pdf', id }: { onFile: (f: PickedFile) => void; /** Recebe o arquivo original (ex.: gerar a miniatura da foto). */ onRaw?: (f: File) => void; value?: PickedFile | null; accept?: string; label?: string; sample?: string; id: string }) {
+  const [file, setFile] = useState<PickedFile | null>(value ?? null)
+  useEffect(() => { if (value) setFile(value) }, [value])
   const [busy, setBusy] = useState(false)
   const server = useApp((s) => s.mode === 'server')
   const toast = useApp((s) => s.toast)
   const pick = (f: PickedFile) => { setFile(f); onFile(f) }
   const choose = async (f: File) => {
+    onRaw?.(f)
     if (!server) return pick({ name: f.name, size: f.size })
     setBusy(true)
     try { const r = await api.upload(f); pick({ name: r.fileName, size: r.size, fileId: r.fileId }) }
@@ -280,7 +283,7 @@ export function FilePick({ onFile, accept, label = 'Escolher arquivo', sample = 
             <input id={id} type="file" accept={accept} className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) choose(f); e.target.value = '' }} />
             {!server && <button type="button" className="h-10 rounded-xl border border-line px-3 text-[13.5px] font-semibold" onClick={() => pick({ name: sample, size: 240000 + Math.round(Math.random() * 400000) })}>Usar exemplo</button>}
           </div>
-          <p className="text-[12px] text-muted">{accept?.includes('video') ? 'Vídeo MP4 de até 60 s e 100 MB' : 'PDF, JPG ou PNG até 10 MB'}</p>
+          <p className="text-[12px] text-muted">{accept?.includes('video') ? 'Vídeo MP4 de até 60 s e 100 MB' : accept?.startsWith('image/') ? 'JPG ou PNG até 10 MB' : 'PDF, JPG ou PNG até 10 MB'}</p>
         </div>
       )}
     </div>

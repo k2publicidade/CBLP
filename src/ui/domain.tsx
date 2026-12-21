@@ -32,7 +32,7 @@ export function instName(id?: string) {
 
 export function PersonAvatar({ id, size = 40 }: { id?: string; size?: number }) {
   const p = usePerson(id)
-  return <Avatar name={p?.name ?? '?'} hue={p?.avatarHue} size={size} />
+  return <Avatar name={p?.name ?? '?'} hue={p?.avatarHue} photo={p?.photo} size={size} />
 }
 
 /** Linha compacta de pessoa com perfis ativos. */
@@ -42,7 +42,7 @@ export function PersonInline({ id, sub }: { id: string; sub?: string }) {
   if (!p) return null
   return (
     <span className="flex min-w-0 items-center gap-2.5">
-      <Avatar name={p.name} hue={p.avatarHue} size={34} />
+      <Avatar name={p.name} hue={p.avatarHue} photo={p.photo} size={34} />
       <span className="min-w-0">
         <span className="block truncate text-[14.5px] font-medium">{p.name}</span>
         <span className="block truncate text-[12.5px] text-muted">{sub ?? profilesOf(db, p.id).map((x) => PROFILES[x].short).join(' · ')}</span>

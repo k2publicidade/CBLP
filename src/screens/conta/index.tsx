@@ -1,13 +1,16 @@
 import { useState } from 'react'
-import { UserRound, FileText, Link2, Users, ClipboardCheck, Bell, Moon, WifiOff, ShieldCheck, Lock, LogOut, RotateCcw, Building2, QrCode, Download, Trash2, Copy, Smartphone, Mail, Eye } from 'lucide-react'
+import { UserRound, FileText, Link2, Users, ClipboardCheck, FileCheck2, MessageCircle, Moon, ShieldCheck, Stethoscope, Trophy, Lock, LogOut, RotateCcw, Building2, QrCode, Download, Trash2, Copy, Eye } from 'lucide-react'
 import { useApp } from '../../data/store'
 import { useCtx, useGo, useNav } from '../../nav'
-import { activeGrants, isStaff, representedInstitutions, has } from '../../data/permissions'
-import { PROFILES } from '../../data/labels'
+import { activeGrants, isStaff, ownInstitutions, representedInstitutions, has } from '../../data/permissions'
 import { Avatar, Banner, Button, Card, ConfirmSheet, KV, List, Pill, Row, Screen, Section, Segmented, Sheet, Toggle } from '../../ui'
-import { ProfileTag, SituacaoPill, instName, personName } from '../../ui/domain'
+import { ProfileTag, SituacaoPill, personName } from '../../ui/domain'
 import { date, dateTime, downloadText } from '../../data/util'
+import { TERMOS, activeConsent } from '../../data/termos'
+import type { TermoId } from '../../data/types'
 import { ContextSwitcher } from '../home'
+import { consentLine } from '../cadastro/Aceites'
+import { unreadMessages } from '../operacao'
 
 export function Conta() {
   const c = useCtx()
@@ -19,11 +22,12 @@ export function Conta() {
   const [confirm, setConfirm] = useState<null | 'sair' | 'reset'>(null)
   const [prefs, setPrefs] = useState({ push: true, email: true, lock: false })
   const admin = isStaff(c) || has(c, 8, 9)
+  const unread = unreadMessages(c)
   return (
     <Screen title="Conta">
       <Card>
         <div className="flex items-center gap-3">
-          <Avatar name={me.name} hue={me.avatarHue} size={58} />
+          <Avatar name={me.name} hue={me.avatarHue} photo={me.photo} size={58} />
           <div className="min-w-0 flex-1">
             <div className="font-display text-[22px] font-bold leading-tight">{me.name}</div>
             <div className="font-mono text-[12.5px] text-muted">{me.cblpId}</div>
@@ -42,7 +46,15 @@ export function Conta() {
           <Row icon={<FileText size={18} />} title="Meus documentos" onClick={() => go({ name: 'documentos' })} />
           <Row icon={<ClipboardCheck size={18} />} title="Minhas atividades" onClick={() => go({ name: 'minhas-atividades' })} />
           <Row icon={<Users size={18} />} title="Representação e comissão" onClick={() => go({ name: 'representacao' })} />
-          {representedInstitutions(c.db, me.id).map((i) => <Row key={i.id} icon={<Building2 size={18} />} title={`Minha instituição · ${i.shortName}`} onClick={() => go({ name: 'minha-instituicao', id: i.id })} />)}
+          {ownInstitutions(c.db, me.id).map((i) => <Row key={i.id} icon={<Building2 size={18} />} title={`Minha instituição · ${i.shortName}`} onClick={() => go({ name: 'minha-instituicao', id: i.id })} />)}
+        </List>
+      </Section>
+
+      <Section title="Dia a dia">
+        <List>
+          <Row icon={<MessageCircle size={18} />} title="Mensagens" trailing={unread ? <Pill tone="primary">{unread}</Pill> : undefined} onClick={() => go({ name: 'mensagens' })} />
+          <Row icon={<Trophy size={18} />} title="Competições" onClick={() => go({ name: 'competicoes' })} />
+          {(has(c, 7) || c.db.attendances.length > 0) && <Row icon={<Stethoscope size={18} />} title="Atendimentos" subtitle="Restritos a você, ao profissional e ao responsável" onClick={() => go({ name: 'atendimentos' })} />}
         </List>
       </Section>
 
@@ -66,6 +78,7 @@ export function Conta() {
       <Section title="Segurança e privacidade">
         <List>
           <Row icon={<ShieldCheck size={18} />} title="Verificação em duas etapas" subtitle={me.mfaEnabled ? 'Ativa · código no celular a cada novo aparelho' : admin ? 'Obrigatória para contas administrativas' : 'Recomendada'} trailing={me.mfaEnabled ? <Pill tone="ok">Ativa</Pill> : <Pill tone={admin ? 'warn' : 'neutral'}>Inativa</Pill>} chevron={false} />
+          <Row icon={<FileCheck2 size={18} />} title="Termos aceitos" subtitle="Versões, datas e revogação" onClick={() => go({ name: 'aceites' })} />
           <Row icon={<Lock size={18} />} title="Privacidade e dados" subtitle="Finalidades, cópia dos dados, exclusão" onClick={() => go({ name: 'privacidade' })} />
         </List>
       </Section>
@@ -93,11 +106,17 @@ export function Privacidade() {
   const me = c.db.people.find((p) => p.id === c.userId)!
   const [json, setJson] = useState<string | null>(null)
   const [del, setDel] = useState(false)
+  const accesses = c.db.accessLog.filter((a) => a.ownerKind === 'pessoa' && a.ownerId === me.id && a.actorId !== me.id).sort((a, b) => b.at.localeCompare(a.at))
   const exportData = () => {
     const data = {
       pessoa: { ...me, avatarHue: undefined },
       funcoes: c.db.grants.filter((g) => g.personId === me.id),
       vinculos: c.db.vinculos.filter((v) => v.personId === me.id),
+      termosAceitos: c.db.consents.filter((x) => x.personId === me.id).map((x) => ({ termo: TERMOS[x.kind].title, versao: x.version, em: x.at, ip: x.ip, responsavel: x.signer, revogadoEm: x.revokedAt, motivo: x.revokeReason })),
+      acessosAosMeusDocumentos: accesses.map((a) => ({ quem: personName(a.actorId), acao: a.action, documento: a.docType, em: a.at })),
+      mensagens: c.db.messages.filter((m) => m.from === me.id).map((m) => ({ em: m.at, texto: m.text })),
+      competicoes: c.db.entries.filter((e) => e.personId === me.id).map((e) => ({ competicao: c.db.competitions.find((k) => k.id === e.competitionId)?.name, categoria: e.weightCategory, situacao: e.status, resultado: e.result })),
+      atendimentos: c.db.attendances.filter((a) => a.athleteId === me.id).map((a) => ({ em: a.at, tipo: a.kind, anotacoes: a.notes })),
       documentos: c.db.documents.filter((d) => d.ownerId === me.id).map((d) => ({ tipo: d.type, situacao: d.status, validade: d.validUntil, versoes: d.versions.length })),
       demandas: c.db.demands.filter((d) => d.authorId === me.id || d.recipientId === me.id).map((d) => ({ protocolo: d.protocol, assunto: d.subject, situacao: d.status })),
       treinos: c.db.executions.filter((e) => e.athleteId === me.id).length,
@@ -111,13 +130,14 @@ export function Privacidade() {
   }
   return (
     <Screen title="Privacidade e dados" back subtitle="Você controla seus dados. Cada acesso e alteração fica registrado.">
-      <KV items={[['Consentimento', me.lgpdConsentAt ? `Aceito em ${date(me.lgpdConsentAt)}` : 'Pendente'], ['Finalidade', 'Identificação esportiva, vínculos, filiação, demandas, treinos e cursos'], ['Dados de saúde', 'Só você, seu responsável e quem você autorizar'], ['No aparelho', 'Cópia limitada para uso sem conexão, apagada ao sair ou ao perder o vínculo']]} />
-      <Section title="Quem acessou seus dados recentemente">
-        <List>{c.db.audit.filter((a) => a.target === me.name && a.actorId !== me.id).slice(0, 5).map((a) => <Row key={a.id} icon={<Eye size={17} />} title={`${personName(a.actorId)} · ${a.action}`} subtitle={dateTime(a.at)} />)}
-          {!c.db.audit.some((a) => a.target === me.name && a.actorId !== me.id) && <Row title="Nenhum acesso de terceiros registrado" />}</List>
+      <KV items={[...(['privacidade', 'uso', 'imagem'] as TermoId[]).map((k): [string, string] => { const x = activeConsent(c.db.consents, me.id, k); return [TERMOS[k].title, x ? consentLine(x) : 'Sem aceite'] }), ['Finalidade', 'Registro esportivo, vínculos, competições, treinos e cursos'], ['Imagem dos documentos', 'Você, seu responsável, o Gestor e a equipe interna da CBLP. Entidade, treinador e federação veem só se o documento está válido.'], ['Laudos e exames', 'O sistema não pede laudos, só o atestado de aptidão'], ['No aparelho', 'Cópia limitada para uso sem conexão, apagada ao sair ou ao perder o vínculo']]} />
+      <Section title="Quem abriu seus documentos">
+        <List>{accesses.slice(0, 8).map((a) => <Row key={a.id} icon={<Eye size={17} />} title={`${personName(a.actorId)} ${a.action}`} subtitle={`${a.docType} · ${dateTime(a.at)}`} />)}
+          {!accesses.length && <Row title="Ninguém além de você abriu seus documentos" />}</List>
       </Section>
       <List>
         <Row icon={<Download size={18} />} title="Baixar cópia dos meus dados" subtitle="Formato aberto (JSON)" onClick={exportData} />
+        <Row icon={<FileCheck2 size={18} />} title="Termos aceitos" subtitle="Ler, aceitar e revogar" onClick={() => go({ name: 'aceites' })} />
         <Row icon={<Trash2 size={18} />} title="Pedir exclusão de dados" subtitle="Abre uma solicitação para análise" onClick={() => setDel(true)} danger />
       </List>
       <Banner tone="info">Alguns registros precisam ser mantidos por obrigação legal ou esportiva, como resultados homologados e o histórico de filiação. A equipe explica o que pode ser excluído.</Banner>
@@ -125,10 +145,8 @@ export function Privacidade() {
         <textarea readOnly value={json ?? ''} className="h-64 w-full rounded-xl border border-line bg-surface-2 p-3 font-mono text-[11px]" aria-label="Dados exportados" />
         <Button variant="secondary" icon={<Copy size={16} />} onClick={() => navigator.clipboard?.writeText(json ?? '').then(() => s.toast('Copiado'), () => s.toast('Selecione e copie manualmente', 'info'))}>Copiar</Button>
       </Sheet>
-      <ConfirmSheet open={del} onClose={() => setDel(false)} title="Pedir exclusão de dados" description="A solicitação vai para a equipe de Atendimento, que responde pelo app." confirmLabel="Enviar pedido" reason={{ label: 'O que você quer excluir', required: true, placeholder: 'Ex.: meu endereço e telefone.' }}
-        onConfirm={(r) => { const id = s.createDemand({ flow: 'atendimento', type: 't_duvida', subject: 'Pedido de exclusão de dados (LGPD)', description: r, priority: 'normal' }); s.toast('Pedido enviado'); go({ name: 'demanda', id }) }} />
+      <ConfirmSheet open={del} onClose={() => setDel(false)} title="Pedir exclusão de dados" description="O pedido vai para o Jurídico e LGPD, que responde pelo app em até 15 dias." confirmLabel="Enviar pedido" reason={{ label: 'O que você quer excluir', required: true, placeholder: 'Ex.: meu endereço e telefone.' }}
+        onConfirm={(r) => { const id = s.createDemand({ flow: 'atendimento', type: 't_lgpd', subject: 'Pedido de exclusão de dados (LGPD)', description: r, priority: 'normal' }); s.toast('Pedido enviado'); go({ name: 'demanda', id }) }} />
     </Screen>
   )
 }
-
-export { Smartphone, Mail, PROFILES, instName }

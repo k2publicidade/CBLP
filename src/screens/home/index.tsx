@@ -1,13 +1,16 @@
 import { useState } from 'react'
-import { Bell, ChevronRight, ChevronDown, Inbox, FileText, Link2, QrCode, Plus, Dumbbell, GraduationCap, Building2, Megaphone, Users, AlertTriangle, CheckCheck, ClipboardCheck, BellOff } from 'lucide-react'
+import { Bell, ChevronRight, ChevronDown, Inbox, FileText, Link2, MessageCircle, QrCode, Plus, Dumbbell, GraduationCap, Building2, Megaphone, Stethoscope, Trophy, Users, AlertTriangle, CheckCheck, ClipboardCheck, BellOff } from 'lucide-react'
 import { useApp } from '../../data/store'
 import { useCtx, useGo, useNav } from '../../nav'
-import { activeGrants, has, isStaff, representedInstitutions, sectorOf, wardsOf, scopeInstitutionIds, canReviewRegistrations } from '../../data/permissions'
-import { PROFILES } from '../../data/labels'
+import { activeGrants, canReviewInstitution, canReviewPerson, canReviewRegistrations, has, isStaff, ownInstitutions, representedInstitutions, scopeInstitutionIds, sectorOf, wardsOf } from '../../data/permissions'
+import { PROFILES, SITUACAO, SITUACAO_HINT } from '../../data/labels'
+import { sportCategory } from '../../data/categorias'
+import { canConfirmInstitution, canManageVinculo, linkConfirmed } from '../../domain/cadastro'
 import type { Notification } from '../../data/types'
 import { Avatar, Banner, Button, Card, Chips, Empty, IconButton, List, Pill, Progress, Row, Section, Sheet, Stat } from '../../ui'
 import { personName, instName, PersonAvatar } from '../../ui/domain'
 import { useActivities } from '../cadastro'
+import { unreadMessages } from '../operacao'
 import { ago, cx, date, daysUntil, dueLabel, firstName } from '../../data/util'
 
 function greeting() {
@@ -48,7 +51,8 @@ export function Home() {
   const me = c.db.people.find((p) => p.id === c.userId)!
   const unread = c.db.notifications.filter((n) => n.personId === c.userId && !n.readAt).length
   const grants = activeGrants(c.db, c.userId)
-  const pendingAccount = me.status === 'pendente' || me.status === 'complementacao'
+  const pendingAccount = me.status !== 'ativo'
+  const blocked = ['suspenso', 'vencido', 'inativo', 'rejeitado'].includes(me.status)
   const acts = useActivities()
   const todo = acts.filter((a) => a.state === 'pendente').slice(0, 4)
   const wards = wardsOf(c)
@@ -70,14 +74,21 @@ export function Home() {
   const mine = open.filter((d) => d.assigneeId === c.userId)
   const late = open.filter((d) => daysUntil(d.dueAt) < 0 && !d.slaPaused)
   const scope = scopeInstitutionIds(c)
-  const pendingPeople = c.db.people.filter((p) => (p.status === 'pendente' || p.status === 'complementacao') && (scope === 'all' || c.db.vinculos.some((v) => v.personId === p.id && scope.includes(v.institutionId))))
+  // Secretaria: prontos para análise. Entidade e federação: vínculos que só elas confirmam.
+  const reviewer = canReviewRegistrations(c)
+  const toReview = reviewer ? c.db.people.filter((p) => (p.status === 'em_analise' || (p.status === 'pendente' && linkConfirmed(c.db, p.id))) && canReviewPerson(c, p.id)) : []
+  const instReview = reviewer ? c.db.institutions.filter((i) => (i.status === 'pendente' || i.status === 'em_analise') && canReviewInstitution(c, i.id)) : []
+  const toConfirm = rep && scope !== 'all' ? c.db.vinculos.filter((v) => v.status === 'pendente' && scope.includes(v.institutionId) && canManageVinculo(c, v.institutionId, v.kind)).map((v) => c.db.people.find((p) => p.id === v.personId)!).filter(Boolean) : []
+  const instConfirm = rep && !staff ? c.db.institutions.filter((i) => i.status === 'pendente' && !i.linkConfirmed && canConfirmInstitution(c, i.id)) : []
 
   const primaryGrant = grants[0]
-  const quick = [
+  const quick: { icon: React.ReactNode; label: string; badge?: number; on: () => void }[] = [
     { icon: <Plus size={20} />, label: 'Nova solicitação', on: () => go({ name: 'nova-demanda' }) },
+    { icon: <MessageCircle size={20} />, label: 'Mensagens', badge: unreadMessages(c), on: () => go({ name: 'mensagens' }) },
+    { icon: <Trophy size={20} />, label: 'Competições', on: () => go({ name: 'competicoes' }) },
     { icon: <FileText size={20} />, label: 'Documentos', on: () => go({ name: 'documentos' }) },
     { icon: <Link2 size={20} />, label: 'Vínculos', on: () => go({ name: 'vinculos' }) },
-    { icon: <ClipboardCheck size={20} />, label: 'Atividades', on: () => go({ name: 'minhas-atividades' }) },
+    has(c, 7) ? { icon: <Stethoscope size={20} />, label: 'Atendimentos', on: () => go({ name: 'atendimentos' }) } : { icon: <ClipboardCheck size={20} />, label: 'Atividades', on: () => go({ name: 'minhas-atividades' }) },
   ]
 
   return (
@@ -85,7 +96,7 @@ export function Home() {
       <div className="scroll-area min-h-0 flex-1">
         <div className="pad-x pb-8" style={{ paddingTop: 'calc(10px + env(safe-area-inset-top, 0px))' }}>
           <div className="flex items-center gap-3 py-2">
-            <button onClick={() => reset({ name: 'conta' })} aria-label="Minha conta"><Avatar name={me.name} hue={me.avatarHue} size={44} /></button>
+            <button onClick={() => reset({ name: 'conta' })} aria-label="Minha conta"><Avatar name={me.name} hue={me.avatarHue} photo={me.photo} size={44} /></button>
             <div className="min-w-0 flex-1">
               <div className="text-[13px] text-muted">{greeting()},</div>
               <div className="truncate font-display text-[24px] font-bold leading-tight">{firstName(me.name)}</div>
@@ -100,9 +111,9 @@ export function Home() {
 
           <div className="mt-5 flex flex-col gap-6">
             {pendingAccount && (
-              <Banner tone={me.status === 'complementacao' ? 'warn' : 'info'} title={me.status === 'complementacao' ? 'Seu cadastro precisa de complemento' : 'Cadastro em análise'}
-                action={<Button size="sm" onClick={() => go({ name: 'meu-cadastro' })}>Ver pendências</Button>}>
-                Enquanto isso, você acessa seu cadastro, documentos e solicitações. Carteirinha, treinos e cursos são liberados após a aprovação.
+              <Banner tone={blocked ? 'danger' : me.status === 'complementacao' ? 'warn' : 'info'} title={me.status === 'complementacao' ? 'Seu cadastro tem uma exigência' : `Cadastro ${SITUACAO[me.status].label.toLowerCase()}`}
+                action={<Button size="sm" onClick={() => go({ name: 'meu-cadastro' })}>{me.status === 'complementacao' ? 'Resolver' : 'Ver andamento'}</Button>}>
+                {SITUACAO_HINT[me.status]}{!blocked && ' Carteirinha, treinos e competições são liberados na aprovação.'}
               </Banner>
             )}
 
@@ -134,24 +145,35 @@ export function Home() {
               </Section>
             )}
 
-            {(staff || rep) && canReviewRegistrations(c) && pendingPeople.length > 0 && (
-              <Card onClick={() => reset({ name: 'cadastros' })}>
+            {toConfirm.length > 0 && (
+              <Card onClick={() => go({ name: 'cadastros' })}>
                 <div className="flex items-center gap-3">
-                  <div className="flex -space-x-2">{pendingPeople.slice(0, 3).map((p) => <Avatar key={p.id} name={p.name} hue={p.avatarHue} size={34} ring />)}</div>
-                  <div className="min-w-0 flex-1"><div className="font-semibold">{pendingPeople.length} cadastro(s) para analisar</div><div className="text-[13px] text-muted">Aprovar, pedir complemento ou rejeitar</div></div>
+                  <div className="flex -space-x-2">{toConfirm.slice(0, 3).map((p) => <Avatar key={p.id} name={p.name} hue={p.avatarHue} photo={p.photo} size={34} ring />)}</div>
+                  <div className="min-w-0 flex-1"><div className="font-semibold">{toConfirm.length} {toConfirm.length === 1 ? 'vínculo para confirmar' : 'vínculos para confirmar'}</div><div className="text-[13px] text-muted">Confirme quem faz parte. Depois a Secretaria analisa o cadastro.</div></div>
+                  <ChevronRight size={18} className="text-muted" />
+                </div>
+              </Card>
+            )}
+            {[...instReview, ...instConfirm].map((i) => <Row key={i.id} icon={<Building2 size={18} />} title={i.shortName} subtitle={instConfirm.includes(i) ? 'Entidade pediu filiação à sua federação' : 'Cadastro de instituição para analisar'} onClick={() => go({ name: 'instituicao', id: i.id })} />)}
+
+            {toReview.length > 0 && (
+              <Card onClick={() => go({ name: 'cadastros' })}>
+                <div className="flex items-center gap-3">
+                  <div className="flex -space-x-2">{toReview.slice(0, 3).map((p) => <Avatar key={p.id} name={p.name} hue={p.avatarHue} photo={p.photo} size={34} ring />)}</div>
+                  <div className="min-w-0 flex-1"><div className="font-semibold">{toReview.length} {toReview.length === 1 ? 'cadastro' : 'cadastros'} para analisar</div><div className="text-[13px] text-muted">Conferir, aprovar ou devolver com exigência</div></div>
                   <ChevronRight size={18} className="text-muted" />
                 </div>
               </Card>
             )}
 
-            {rep && representedInstitutions(c.db, c.userId).map((i) => {
+            {ownInstitutions(c.db, c.userId).map((i) => {
               const left = i.affiliation ? daysUntil(i.affiliation.validUntil) : null
               const count = c.db.vinculos.filter((v) => v.institutionId === i.id && v.status === 'ativo').length
               return (
                 <Card key={i.id} onClick={() => go({ name: 'minha-instituicao', id: i.id })}>
                   <div className="flex items-center gap-3">
                     <span className="grid size-11 place-items-center rounded-xl bg-primary-soft text-primary"><Building2 size={21} /></span>
-                    <div className="min-w-0 flex-1"><div className="text-[12px] font-semibold uppercase tracking-wider text-muted">Minha instituição</div><div className="font-display text-[19px] font-semibold leading-tight">{i.shortName}</div><div className="text-[13px] text-muted">{count} vínculos ativos{left != null ? ` · filiação até ${date(i.affiliation!.validUntil)}` : ''}</div></div>
+                    <div className="min-w-0 flex-1"><div className="text-[12px] font-semibold uppercase tracking-wider text-muted">Minha instituição</div><div className="font-display text-[19px] font-semibold leading-tight">{i.shortName}</div><div className="text-[13px] text-muted">{i.status !== 'ativo' ? SITUACAO_HINT[i.status] : `${count} vínculos ativos`}{left != null ? ` · filiação até ${date(i.affiliation!.validUntil)}` : ''}</div></div>
                     <ChevronRight size={18} className="text-muted" />
                   </div>
                   {left != null && left <= 30 && <div className="mt-3 flex items-center gap-2 rounded-xl bg-warn-soft px-3 py-2 text-[13px] font-medium text-warn"><AlertTriangle size={15} />Filiação vence em {left} dias</div>}
@@ -167,7 +189,7 @@ export function Home() {
                   const nextS = c.db.sessions.filter((s) => s.date >= today && c.db.plans.some((pl) => pl.id === s.planId && pl.status === 'publicado' && pl.athleteIds.includes(w))).sort((a, b) => a.date.localeCompare(b.date))[0]
                   return (
                     <Card key={w}>
-                      <div className="flex items-center gap-3"><Avatar name={p.name} hue={p.avatarHue} size={44} /><div className="min-w-0 flex-1"><div className="font-semibold">{p.name}</div><div className="text-[13px] text-muted">{p.bodyweightCategory} · {p.ageCategory} · {p.cblpId}</div></div></div>
+                      <div className="flex items-center gap-3"><Avatar name={p.name} hue={p.avatarHue} photo={p.photo} size={44} /><div className="min-w-0 flex-1"><div className="font-semibold">{p.name}</div><div className="text-[13px] text-muted">{[sportCategory(p), p.cblpId].filter(Boolean).join(' · ')}</div></div></div>
                       <div className="mt-3 grid gap-2">
                         {docsBad > 0 && <button onClick={() => go({ name: 'documentos' })} className="flex items-center gap-2 rounded-xl bg-danger-soft px-3 py-2 text-left text-[13px] font-medium text-danger"><AlertTriangle size={15} />{docsBad} documento(s) vencido(s) ou pendente(s)<ChevronRight size={15} className="ml-auto" /></button>}
                         {nextS && <button onClick={() => go({ name: 'sessao', id: nextS.id })} className="flex items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-left text-[13px] font-medium"><Dumbbell size={15} />Próximo treino: {nextS.title} · {date(nextS.date)}<ChevronRight size={15} className="ml-auto text-muted" /></button>}
@@ -207,10 +229,10 @@ export function Home() {
             )}
 
             <section>
-              <div className="grid grid-cols-4 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 {quick.map((q) => (
                   <button key={q.label} onClick={q.on} className="flex flex-col items-center gap-1.5 rounded-2xl border border-line bg-surface px-1 py-3 text-[12px] font-semibold leading-tight transition active:scale-95">
-                    <span className="grid size-10 place-items-center rounded-xl bg-primary-soft text-primary">{q.icon}</span>{q.label}
+                    <span className="relative grid size-10 place-items-center rounded-xl bg-primary-soft text-primary">{q.icon}{!!q.badge && <span className="absolute -right-1.5 -top-1.5 grid min-w-5 place-items-center rounded-full bg-danger px-1 text-[11px] font-bold text-white">{q.badge}</span>}</span>{q.label}
                   </button>
                 ))}
               </div>
@@ -246,7 +268,7 @@ export function Home() {
 // ---------------- Notificações ----------------
 
 const KIND_ICON: Record<Notification['kind'], React.ReactNode> = {
-  demanda: <Inbox size={18} />, documento: <FileText size={18} />, treino: <Dumbbell size={18} />, curso: <GraduationCap size={18} />, cadastro: <Users size={18} />, comunicado: <Megaphone size={18} />, vencimento: <AlertTriangle size={18} />,
+  demanda: <Inbox size={18} />, documento: <FileText size={18} />, treino: <Dumbbell size={18} />, curso: <GraduationCap size={18} />, cadastro: <Users size={18} />, comunicado: <Megaphone size={18} />, vencimento: <AlertTriangle size={18} />, mensagem: <MessageCircle size={18} />, competicao: <Trophy size={18} />,
 }
 
 export function Notificacoes() {
@@ -260,7 +282,7 @@ export function Notificacoes() {
   const today = list.filter((n) => Date.now() - new Date(n.at).getTime() < 86400000)
   const older = list.filter((n) => !today.includes(n))
   const kinds = [...new Set(all.map((n) => n.kind))]
-  const label: Record<Notification['kind'], string> = { demanda: 'Demandas', documento: 'Documentos', treino: 'Treinos', curso: 'Cursos', cadastro: 'Cadastro', comunicado: 'Comunicados', vencimento: 'Vencimentos' }
+  const label: Record<Notification['kind'], string> = { demanda: 'Demandas', documento: 'Documentos', treino: 'Treinos', curso: 'Cursos', cadastro: 'Cadastro', comunicado: 'Comunicados', vencimento: 'Vencimentos', mensagem: 'Mensagens', competicao: 'Competições' }
   const group = (title: string, items: Notification[]) => items.length > 0 && (
     <Section title={title}>
       <List>{items.map((n) => (

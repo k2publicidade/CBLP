@@ -1,12 +1,13 @@
 import { useState } from 'react'
-import { Dumbbell, Plus, BookOpen, MessageSquare, WifiOff, CloudUpload, Smartphone, ShieldCheck, ChevronRight, Moon } from 'lucide-react'
+import { Dumbbell, Plus, BookOpen, MessageSquare, Scale, WifiOff, CloudUpload, Smartphone, ShieldCheck, ChevronRight, Moon } from 'lucide-react'
 import { useApp } from '../../data/store'
 import { useCtx, useGo } from '../../nav'
 import { athletesOfCoach, canViewTraining, has, isCoachOf } from '../../data/permissions'
-import { Banner, Button, Card, Chips, Empty, List, Pill, Row, Screen, Search, Section, Sheet, Stat, Toggle } from '../../ui'
+import { Banner, Button, Card, Chips, Empty, Field, Input, List, Pill, Row, Screen, Search, Section, Sheet, Stat, Toggle } from '../../ui'
 import { PersonAvatar, usePerson } from '../../ui/domain'
 import { ago, cx, date, dateShort, firstName, normalize, relDate, weekday } from '../../data/util'
 import { PROFILES } from '../../data/labels'
+import { sportCategory } from '../../data/categorias'
 import type { Exercise } from '../../data/types'
 import { AdherenceChart, Denied, ExecPill, STATE_DOT, VideoPlaceholder, adherence, chartData, execOf, sessionState, sessionsOf, today } from './shared'
 
@@ -222,6 +223,9 @@ export function AtletaTreino({ personId }: { personId: string }) {
   const c = useCtx()
   const go = useGo()
   const p = usePerson(personId)
+  const act = useApp((s) => s.act)
+  const toast = useApp((s) => s.toast)
+  const [kg, setKg] = useState<string | null>(null)
   if (!p || !canViewTraining(c, personId)) return <Denied />
   const db = c.db
   const v = db.vinculos.find((x) => x.personId === personId && x.status === 'ativo' && (x.kind === 'atleta' || x.kind === 'iniciante'))
@@ -239,7 +243,7 @@ export function AtletaTreino({ personId }: { personId: string }) {
       <div className="-mt-2 flex items-center gap-3">
         <PersonAvatar id={personId} size={56} />
         <div className="min-w-0">
-          <div className="text-[14px] font-medium">{v?.kind === 'iniciante' ? PROFILES[3].name : PROFILES[4].name} · {v?.category ?? p.bodyweightCategory}</div>
+          <div className="text-[14px] font-medium">{v?.kind === 'iniciante' ? PROFILES[3].name : PROFILES[4].name} · {sportCategory(p)}</div>
           <div className="text-[13px] text-muted">{inst?.shortName} · {relation}</div>
         </div>
       </div>
@@ -248,6 +252,10 @@ export function AtletaTreino({ personId }: { personId: string }) {
         <Stat label="Freq. 30 dias" value={`${a30.pct}%`} />
         <Stat label="PSE média" value={a.pse} />
       </div>
+      <List><Row icon={<Scale size={18} />} title={p.weight ? `${String(p.weight.kg).replace('.', ',')} kg` : 'Peso ainda não informado'} subtitle={p.weight ? `${p.weight.source === 'treinador' ? 'Informado pelo treinador' : 'Pesagem oficial'} em ${date(p.weight.at)}` : v?.kind === 'iniciante' ? 'O treinador informa o peso do iniciante' : 'Vem da pesagem oficial da competição'} trailing={coach && v?.kind === 'iniciante' ? <button className="text-[13px] font-semibold text-primary" onClick={() => setKg(p.weight ? String(p.weight.kg).replace('.', ',') : '')}>Atualizar</button> : undefined} /></List>
+      <Sheet open={kg != null} onClose={() => setKg(null)} title="Peso do iniciante" description={p.name} footer={<Button full disabled={!Number(kg?.replace(',', '.'))} onClick={() => { if (act('reportWeight', { personId, kg: Number(kg!.replace(',', '.')) }) !== false) { toast('Peso atualizado'); setKg(null) } }}>Salvar</Button>}>
+        <Field label="Peso (kg)" htmlFor="tr-kg" hint="Define a categoria de peso."><Input id="tr-kg" inputMode="decimal" value={kg ?? ''} onChange={(e) => setKg(e.target.value)} /></Field>
+      </Sheet>
       <Section title="Planejado x executado" hint="Últimas sessões até hoje">
         <Card><AdherenceChart data={chartData(db, personId)} /></Card>
       </Section>

@@ -24,6 +24,7 @@ export function visibleDb(db: Db, userId: string, actingInstitutionId?: string):
   const wards = P.wardsOf(c)
   const me = [userId, ...wards]
   const managesCourses = P.canManageCourses(c)
+  const own = new Set(P.ownInstitutions(db, userId).map((i) => i.id))
 
   const vinculos = staff ? db.vinculos : db.vinculos.filter((v) => me.includes(v.personId) || v.coachId === userId || (P.has(c, 8, 9) && inScope(v.institutionId)))
   const guardianships = staff ? db.guardianships : db.guardianships.filter((g) => g.holderId === userId || me.includes(g.subjectId))
@@ -97,7 +98,7 @@ export function visibleDb(db: Db, userId: string, actingInstitutionId?: string):
   const grants = staff ? db.grants : db.grants.filter((g) => full.has(g.personId) || ((summary.has(g.personId) || named.has(g.personId)) && g.status === 'ativo')).filter((g) => peopleIds.has(g.personId))
 
   // CNPJ, representante legal e documentação só para a equipe e para quem representa (ou está acima da) instituição.
-  const institutions = staff ? db.institutions : db.institutions.map((i) => (inScope(i.id) ? i : { ...i, cnpj: undefined, legalRep: undefined, data: undefined, history: undefined, checklist: undefined, address: undefined, zip: undefined }))
+  const institutions = staff ? db.institutions : db.institutions.map((i) => (inScope(i.id) || own.has(i.id) ? i : { ...i, cnpj: undefined, legalRep: undefined, data: undefined, history: undefined, checklist: undefined, address: undefined, zip: undefined }))
 
   return {
     people, grants, institutions, representations, vinculos, guardianships, documents,

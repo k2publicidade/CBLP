@@ -64,8 +64,8 @@ export const TERMOS: Record<TermoId, Termo> = {
 }
 
 export const REVOKE_EFFECT: Record<TermoId, string> = {
-  privacidade: 'Sem este aceite a CBLP não pode manter seu registro em uso: o cadastro fica suspenso até um novo aceite.',
-  uso: 'Sem este aceite o acesso ao sistema fica bloqueado: o cadastro fica suspenso até um novo aceite.',
+  privacidade: 'Sem este aceite a CBLP não pode manter seu registro em uso: o cadastro fica suspenso. Para voltar, fale com a Secretaria.',
+  uso: 'Sem este aceite o acesso ao sistema fica bloqueado: o cadastro fica suspenso. Para voltar, fale com a Secretaria.',
   responsavel: 'Sem o consentimento do responsável o cadastro do menor fica suspenso, o que impede treinos e competições pelo sistema.',
   imagem: 'A CBLP deixa de usar novas imagens. O que já foi publicado não é afetado. O cadastro continua normal.',
 }
