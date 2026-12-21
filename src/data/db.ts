@@ -1,6 +1,6 @@
-import * as S from './seed'
+import * as S from './seedCadastro'
 import type {
-  Announcement, AuditEntry, Certificate, Course, Demand, DemandType, DocumentRec, Enrollment, Execution, Exercise, Guardianship,
+  AccessEntry, Announcement, Attendance, AuditEntry, Competition, Consent, Entry, Message, Certificate, Course, Demand, DemandType, DocumentRec, Enrollment, Execution, Exercise, Guardianship,
   ImportReport, Institution, Notification, Person, Plan, Representation, RoleGrant, Sector, Session, Vinculo,
 } from './types'
 
@@ -27,9 +27,17 @@ export interface Db {
   certificates: Certificate[]
   audit: AuditEntry[]
   imports: ImportReport[]
+  /** Aceites LGPD: não podem ser editados nem apagados. */
+  consents: Consent[]
+  /** Registro de acesso a documentos: só recebe inclusões. */
+  accessLog: AccessEntry[]
+  competitions: Competition[]
+  entries: Entry[]
+  messages: Message[]
+  attendances: Attendance[]
 }
 
-export const COLLECTIONS: (keyof Db)[] = ['people', 'grants', 'institutions', 'representations', 'vinculos', 'guardianships', 'documents', 'sectors', 'demandTypes', 'demands', 'notifications', 'announcements', 'exercises', 'plans', 'sessions', 'executions', 'courses', 'enrollments', 'certificates', 'audit', 'imports']
+export const COLLECTIONS: (keyof Db)[] = ['people', 'grants', 'institutions', 'representations', 'vinculos', 'guardianships', 'documents', 'sectors', 'demandTypes', 'demands', 'notifications', 'announcements', 'exercises', 'plans', 'sessions', 'executions', 'courses', 'enrollments', 'certificates', 'audit', 'imports', 'consents', 'accessLog', 'competitions', 'entries', 'messages', 'attendances']
 
 export const emptyDb = (): Db => Object.fromEntries(COLLECTIONS.map((k) => [k, []])) as unknown as Db
 
@@ -40,6 +48,7 @@ export const seedDb = (): Db => JSON.parse(JSON.stringify({
   demandTypes: S.seedDemandTypes, demands: S.seedDemands, notifications: S.seedNotifications, announcements: S.seedAnnouncements,
   exercises: S.seedExercises, plans: S.seedPlans, sessions: S.seedSessions, executions: S.seedExecutions, courses: S.seedCourses,
   enrollments: S.seedEnrollments, certificates: S.seedCertificates, audit: S.seedAudit, imports: S.seedImports,
+  consents: S.seedConsents, accessLog: S.seedAccessLog, competitions: S.seedCompetitions, entries: S.seedEntries, messages: S.seedMessages, attendances: S.seedAttendances,
 }))
 
 /** Dados de referência para um banco de produção novo: estrutura institucional, setores, tipos de demanda e biblioteca. */

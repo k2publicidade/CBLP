@@ -2,8 +2,8 @@
 
 export type ProfileId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
 
-/** Situação cadastral / de vínculo (briefing, Fase 1 — Validação e histórico). */
-export type Situacao = 'pendente' | 'complementacao' | 'ativo' | 'rejeitado' | 'suspenso' | 'inativo'
+/** Situação cadastral. `complementacao` aparece na tela como "Com exigência". */
+export type Situacao = 'pendente' | 'em_analise' | 'complementacao' | 'ativo' | 'rejeitado' | 'suspenso' | 'vencido' | 'inativo'
 
 export interface StatusChange {
   at: string
@@ -24,7 +24,28 @@ export interface Person {
   uf: string
   cpf?: string
   address?: string
+  /** Categoria de competição. */
   gender?: 'F' | 'M'
+  /** Estrangeiro sem CPF: identificado pelo passaporte. */
+  foreigner?: boolean
+  passport?: string
+  rg?: string
+  rgIssuer?: string
+  birthplace?: string
+  nationality?: string
+  /** Filiação completa: mãe e pai, ou ambos os pais. */
+  parent1?: string
+  parent2?: string
+  zip?: string
+  emergency?: { name: string; phone: string; relation: string }
+  /** Responsável legal informado no cadastro do menor. */
+  guardian?: GuardianData
+  /** Miniatura da foto (data URL) usada na carteirinha. */
+  photo?: string
+  /** Pendências que não impediram a aprovação (ex.: passaporte). */
+  pendencies?: string[]
+  /** Conferência da Secretaria, item a item. */
+  checklist?: Record<string, boolean>
   /** Matrícula nacional CBLP — identificação única. */
   cblpId: string
   status: Situacao
@@ -37,12 +58,15 @@ export interface Person {
   professionalRegistry?: string
   /** Perfil 6 */
   refereeLevel?: string
-  /** Perfil 3/4 — dados esportivos */
+  /** Perfil 4: última categoria de peso em que competiu oficialmente (ou a pretendida, antes da estreia). */
   bodyweightCategory?: string
-  ageCategory?: string
+  /** Peso atual: pesagem oficial (atleta) ou informado pelo treinador (iniciante). */
+  weight?: { kg: number; at: string; by: string; source: 'oficial' | 'treinador' | 'declarado' }
   /** Contas administrativas exigem verificação adicional (2 fatores). */
   mfaEnabled?: boolean
 }
+
+export interface GuardianData { name: string; cpf: string; relation: string; phone: string; email: string; /** Consta na filiação do menor. */ inParents?: boolean }
 
 /** Concessão de perfil para uma pessoa (uma pessoa pode acumular perfis). */
 export interface RoleGrant {
@@ -53,6 +77,10 @@ export interface RoleGrant {
   institutionId?: string
   /** Perfil 2: setor de atuação. */
   sectorId?: string
+  /** Perfis 1 e 2: cargo (Supervisor, Auxiliar ou outro criado pelo Gestor). */
+  cargo?: string
+  /** Campos próprios do perfil (ver data/campos.ts). */
+  data?: Record<string, string>
   scope?: 'nacional' | 'estadual' | 'institucional'
   status: Situacao
   start: string
@@ -77,6 +105,17 @@ export interface Institution {
   parentId?: string // entidade -> federação -> CBLP
   status: Situacao
   affiliation?: { status: Situacao; validUntil: string }
+  zip?: string
+  /** Logo ou foto (data URL reduzida). */
+  photo?: string
+  /** Campos próprios do perfil 8 ou 9 (ver data/campos.ts). */
+  data?: Record<string, string>
+  legalRep?: { personId?: string; name: string; cpf: string; address: string; zip: string; email: string; phone: string }
+  /** Vínculo confirmado por quem está acima: CBLP para federações, federação para entidades. */
+  linkConfirmed?: { at: string; by: string }
+  history?: StatusChange[]
+  checklist?: Record<string, boolean>
+  createdAt?: string
 }
 
 /** Representante de instituição (perfis 8 e 9). Sem senha coletiva. */
@@ -98,6 +137,8 @@ export interface Vinculo {
   kind: 'atleta' | 'iniciante' | 'treinador' | 'arbitro' | 'profissional'
   institutionId: string
   coachId?: string
+  /** Vínculo com o treinador: confirmado pelo atleta ou, se menor, pelo responsável. Sem valor = confirmado. */
+  coachStatus?: 'pendente' | 'ativo'
   category?: string
   start: string
   end?: string
@@ -142,6 +183,8 @@ export interface DocumentRec {
   validUntil?: string
   required?: boolean
   restricted?: boolean // dado sensível (saúde)
+  /** Quem consulta só pode saber que o documento foi conferido: o arquivo não é enviado. */
+  redacted?: boolean
   versions: DocVersion[]
   reviewNote?: string
   reviewedBy?: string
@@ -151,6 +194,8 @@ export interface Sector {
   id: string
   name: string
   description: string
+  /** Cargos do setor. Supervisor e Auxiliar são únicos; o Gestor pode criar outros. */
+  cargos?: string[]
 }
 
 export type DemandFlow = 'atendimento' | 'interno' | 'gestao'
@@ -205,7 +250,7 @@ export interface DemandType {
   description: string
 }
 
-export type NotificationKind = 'demanda' | 'documento' | 'treino' | 'curso' | 'cadastro' | 'comunicado' | 'vencimento'
+export type NotificationKind = 'demanda' | 'documento' | 'treino' | 'curso' | 'cadastro' | 'comunicado' | 'vencimento' | 'mensagem' | 'competicao'
 
 export interface Notification {
   id: string
@@ -405,6 +450,102 @@ export interface ImportReport {
   rows: { line: number; name: string; result: 'aceito' | 'rejeitado' | 'revisao'; reason?: string }[]
 }
 
+// ---------- Proteção de dados ----------
+
+export type TermoId = 'privacidade' | 'uso' | 'responsavel' | 'imagem'
+
+/** Registro do aceite. Não pode ser editado: a revogação é a única informação acrescentada depois. */
+export interface Consent {
+  id: string
+  /** Titular dos dados (ou representante legal da instituição). */
+  personId: string
+  kind: TermoId
+  version: string
+  at: string
+  ip?: string
+  profile?: ProfileId
+  /** CPF, passaporte ou CNPJ de quem aceitou. */
+  document?: string
+  institutionId?: string
+  /** Responsável legal, se o titular é menor. */
+  signer?: { name: string; cpf: string; relation: string; personId?: string }
+  years?: number
+  revokedAt?: string
+  revokeReason?: string
+}
+
+/** Todo acesso, download e alteração de documento: quem, quando e qual documento. Só recebe inclusões. */
+export interface AccessEntry {
+  id: string
+  at: string
+  actorId: string
+  action: 'visualizou' | 'baixou' | 'enviou' | 'conferiu'
+  docId: string
+  docType: string
+  ownerKind: DocumentRec['ownerKind']
+  ownerId: string
+  ip?: string
+}
+
+// ---------- Competições ----------
+
+export type CompetitionLevel = 'estadual' | 'nacional' | 'internacional'
+
+export interface Competition {
+  id: string
+  name: string
+  level: CompetitionLevel
+  uf?: string
+  city: string
+  start: string
+  end: string
+  entriesUntil: string
+  status: 'aberta' | 'encerrada' | 'realizada'
+  /** Escala de arbitragem. A atuação é registrada pelo próprio árbitro depois do evento. */
+  referees: { personId: string; role: string; actedAt?: string; note?: string }[]
+}
+
+export interface Entry {
+  id: string
+  competitionId: string
+  personId: string
+  institutionId: string
+  requestedBy: string
+  at: string
+  weightCategory: string
+  ageCategory: string
+  /** `solicitada`: pedida pelo atleta, aguarda a entidade. */
+  status: 'solicitada' | 'inscrita' | 'recusada'
+  /** Atleta convocado para integrar a delegação. */
+  called?: boolean
+  result?: { bodyweight: number; snatch: number; cleanJerk: number; total: number; place?: number; at: string; by: string }
+}
+
+// ---------- Mensagens e atendimentos ----------
+
+/** Conversa entre pessoas, setores (`setor:s_sec`) e instituições (`inst:i_x`). */
+export interface Message {
+  id: string
+  /** Participantes em ordem alfabética, ex.: ['pessoa:p_ana', 'setor:s_tec']. */
+  parties: [string, string]
+  from: string
+  /** Lado que enviou: um dos `parties`. */
+  side: string
+  text: string
+  at: string
+  readBy: string[]
+}
+
+/** Atendimento feito por profissional auxiliar. Dado de saúde: só profissional, atleta e responsável. */
+export interface Attendance {
+  id: string
+  professionalId: string
+  athleteId: string
+  at: string
+  kind: string
+  notes: string
+}
+
 // ---------- Navegação ----------
 
 export type Route =
@@ -451,5 +592,14 @@ export type Route =
   | { name: 'privacidade' }
   | { name: 'representacao' }
   | { name: 'mais' }
+  | { name: 'equipe' }
+  | { name: 'acessos' }
+  | { name: 'aceites' }
+  | { name: 'termo'; id: TermoId }
+  | { name: 'competicoes' }
+  | { name: 'competicao'; id: string }
+  | { name: 'mensagens' }
+  | { name: 'conversa'; with: string; as: string }
+  | { name: 'atendimentos' }
 
 export type RouteName = Route['name']
