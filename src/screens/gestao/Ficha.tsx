@@ -72,7 +72,21 @@ export function PessoaView({ id }: { id: string }) {
   const side = p.id === c.userId ? undefined : sidesOf(c).find((x) => contactsFor(c, x).some((k) => k.key === `pessoa:${p.id}`))
 
   return (
-    <Screen title={p.name} back eyebrow={p.cblpId} footer={reviewer ? <DecisaoAnalise kind="pessoa" id={p.id} /> : undefined}>
+    <Screen title={p.name} back eyebrow={p.cblpId} footer={reviewer ? <DecisaoAnalise kind="pessoa" id={p.id} /> : undefined}
+      aside={<>
+      {showId ? <Section title="Identificação" action={reviewer ? <Button variant="ghost" size="sm" icon={<Pencil size={15} />} onClick={() => setEdit(true)}>Corrigir</Button> : undefined}><KV items={identityRows(p, reviewer)} /></Section>
+        : <Section title="Dados"><KV items={[...(p.birth ? [['Nascimento', `${date(p.birth)} · ${age(p.birth)} anos`] as [string, string]] : []), ['Município', `${p.city || '—'}/${p.uf || '—'}`], ...(sport && sportCategory(p) ? [['Categoria', sportCategory(p)] as [string, string]] : [])]} /></Section>}
+      {staff && <Section title="Contato"><KV items={contactRows(p)} /></Section>}
+      {staff && minor && p.guardian && <Section title="Responsável legal"><KV items={[['Nome', `${p.guardian.name} (${p.guardian.relation})`], ['CPF', reviewer ? p.guardian.cpf : maskCpf(p.guardian.cpf)], ['Contato', `${p.guardian.phone} · ${p.guardian.email}`], ['Na filiação', p.guardian.inParents ? 'Consta' : 'Não consta: exige termo de guarda ou tutela']]} /></Section>}
+      {staff && consents.length > 0 && <Section title="Termos aceitos"><List>{consents.map((x) => <Row key={x.id} title={TERMOS[x.kind].title} subtitle={consentLine(x)} meta={x.revokedAt ? <Pill tone="danger">Revogado em {date(x.revokedAt)}</Pill> : undefined} />)}</List></Section>}
+      {p.statusHistory.length > 0 && <Section title="Histórico da situação"><StatusTimeline p={p} /></Section>}
+
+      <div className="flex flex-col gap-2">
+        {staff && <Button variant="secondary" icon={<Send size={17} />} onClick={() => go({ name: 'nova-demanda', flow: 'gestao', recipientId: p.id })}>Enviar pedido a esta pessoa</Button>}
+        {side && <Button variant="secondary" icon={<MessageCircle size={17} />} onClick={() => go({ name: 'conversa', with: `pessoa:${p.id}`, as: side })}>Enviar mensagem</Button>}
+        {canRequestSuspension(c) && p.status === 'ativo' && p.id !== c.userId && <Button variant="secondary" className="!text-danger" icon={<Ban size={17} />} onClick={() => setAction({ kind: 'susp' })}>Pedir suspensão à Secretaria</Button>}
+      </div>
+      </>}>
       <div className="flex items-center gap-3">
         {p.photo ? <img src={p.photo} alt={`Foto de ${p.name}`} className="h-20 w-[60px] shrink-0 rounded-xl object-cover" /> : <Avatar name={p.name} hue={p.avatarHue} size={56} />}
         <div className="min-w-0 flex-1"><div className="flex flex-wrap gap-1.5"><SituacaoPill s={p.status} />{p.pendencies?.map((x) => <Pill key={x} tone="warn">{x} pendente</Pill>)}</div><div className="mt-1.5 flex flex-wrap gap-1">{profilesOf(c.db, p.id).map((x) => <ProfileTag key={x} p={x} />)}{!profilesOf(c.db, p.id).length && main && <span className="text-[13px] text-muted">Pediu: {PROFILES[main.profile].name}</span>}</div></div>
@@ -99,11 +113,6 @@ export function PessoaView({ id }: { id: string }) {
         <DocumentosConferir docs={docs} reviewer={reviewer} />
       </Section>
 
-      {showId ? <Section title="Identificação" action={reviewer ? <Button variant="ghost" size="sm" icon={<Pencil size={15} />} onClick={() => setEdit(true)}>Corrigir</Button> : undefined}><KV items={identityRows(p, reviewer)} /></Section>
-        : <Section title="Dados"><KV items={[...(p.birth ? [['Nascimento', `${date(p.birth)} · ${age(p.birth)} anos`] as [string, string]] : []), ['Município', `${p.city || '—'}/${p.uf || '—'}`], ...(sport && sportCategory(p) ? [['Categoria', sportCategory(p)] as [string, string]] : [])]} /></Section>}
-      {staff && <Section title="Contato"><KV items={contactRows(p)} /></Section>}
-      {staff && minor && p.guardian && <Section title="Responsável legal"><KV items={[['Nome', `${p.guardian.name} (${p.guardian.relation})`], ['CPF', reviewer ? p.guardian.cpf : maskCpf(p.guardian.cpf)], ['Contato', `${p.guardian.phone} · ${p.guardian.email}`], ['Na filiação', p.guardian.inParents ? 'Consta' : 'Não consta: exige termo de guarda ou tutela']]} /></Section>}
-
       <Section title="Perfis" action={canGrantRoles(c) && p.id !== c.userId ? <Button variant="ghost" size="sm" icon={<Plus size={15} />} onClick={() => setGrantOpen(true)}>Conceder</Button> : undefined} hint={canGrantRoles(c) ? 'Os perfis Gestor e Interno só são concedidos pelo Gestor.' : undefined}>
         {!grants.length && <List><Row title="Sem perfil principal" subtitle="Conta de responsável legal" /></List>}
         {grants.map((x) => {
@@ -120,15 +129,6 @@ export function PessoaView({ id }: { id: string }) {
           )
         })}
       </Section>
-
-      {staff && consents.length > 0 && <Section title="Termos aceitos"><List>{consents.map((x) => <Row key={x.id} title={TERMOS[x.kind].title} subtitle={consentLine(x)} meta={x.revokedAt ? <Pill tone="danger">Revogado em {date(x.revokedAt)}</Pill> : undefined} />)}</List></Section>}
-      {p.statusHistory.length > 0 && <Section title="Histórico da situação"><StatusTimeline p={p} /></Section>}
-
-      <div className="flex flex-col gap-2">
-        {staff && <Button variant="secondary" icon={<Send size={17} />} onClick={() => go({ name: 'nova-demanda', flow: 'gestao', recipientId: p.id })}>Enviar pedido a esta pessoa</Button>}
-        {side && <Button variant="secondary" icon={<MessageCircle size={17} />} onClick={() => go({ name: 'conversa', with: `pessoa:${p.id}`, as: side })}>Enviar mensagem</Button>}
-        {canRequestSuspension(c) && p.status === 'ativo' && p.id !== c.userId && <Button variant="secondary" className="!text-danger" icon={<Ban size={17} />} onClick={() => setAction({ kind: 'susp' })}>Pedir suspensão à Secretaria</Button>}
-      </div>
 
       <ConfirmSheet open={!!vAct} onClose={() => setAction(null)} title={vAct ? (vAct.to === 'ativo' ? 'Confirmar vínculo?' : vAct.to === 'inativo' ? 'Encerrar vínculo?' : 'Recusar vínculo') : ''}
         description={vAct?.to === 'inativo' ? 'O vínculo vai para o histórico. O treinador perde o acesso aos treinos, inclusive aos dados guardados no aparelho.' : vAct?.to === 'ativo' ? 'Depois da confirmação, a Secretaria confere os documentos.' : undefined}
@@ -196,23 +196,25 @@ export function InstituicaoView({ id }: { id: string }) {
   const mayConfirm = !i.linkConfirmed && canConfirmInstitution(c, i.id)
   const needWhy = i.type !== 'federacao' && canReviewRegistrations(c) && c.db.representations.some((r) => r.institutionId === i.parentId && r.status === 'ativo')
   return (
-    <Screen title={i.shortName} back eyebrow={INSTITUTION_TYPE[i.type]} subtitle={i.name} footer={reviewer ? <DecisaoAnalise kind="instituicao" id={i.id} /> : undefined}>
-      <div className="flex items-center gap-3">{i.photo && <img src={i.photo} alt={`Logo de ${i.shortName}`} className="size-14 rounded-xl object-contain" />}<SituacaoPill s={i.status} /></div>
-      {mayConfirm && <Banner tone="info" title="Vínculo aguardando confirmação" action={<Button size="sm" onClick={() => setConfirm(true)}>Confirmar vínculo</Button>}>{i.type === 'federacao' ? 'A CBLP confirma a filiação da federação.' : `A entidade informou que é filiada a ${instName(i.parentId)}.`}</Banner>}
-      {staff && !own && <PainelAnalise kind="instituicao" id={i.id} />}
+    <Screen title={i.shortName} back eyebrow={INSTITUTION_TYPE[i.type]} subtitle={i.name} footer={reviewer ? <DecisaoAnalise kind="instituicao" id={i.id} /> : undefined}
+      aside={<>
       {!own && <Section title="Dados" action={reviewer ? <Button variant="ghost" size="sm" icon={<Pencil size={15} />} onClick={() => setEdit(true)}>Corrigir</Button> : undefined}><KV items={institutionRows(i, reviewer)} /></Section>}
-      {!own && <Section title="Documentos"><DocumentosConferir docs={docs} reviewer={reviewer} /></Section>}
-      <Section title="Vínculos ativos">
-        <div className="flex flex-wrap gap-2">{byKind.length ? byKind.map(([l, n]) => <span key={l} className="rounded-xl border border-line bg-surface px-3 py-2 text-[13px]"><b className="font-display text-[18px] tnum">{n}</b> {l}</span>) : <span className="text-[13px] text-muted">Nenhum</span>}</div>
-        {vincs.length > 0 && <List>{vincs.slice(0, 12).map((v) => <Row key={v.id} leading={<PersonAvatar id={v.personId} size={34} />} title={personName(v.personId)} subtitle={KIND_LABEL[v.kind]} trailing={<SituacaoPill s={v.status} />} onClick={canViewPerson(c, v.personId) ? () => go({ name: 'pessoa', id: v.personId }) : undefined} />)}</List>}
-      </Section>
-      {kids.length > 0 && <Section title="Entidades filiadas"><List>{kids.map((k) => <Row key={k.id} icon={<Building2 size={18} />} title={k.shortName} subtitle={`${INSTITUTION_TYPE[k.type]} · ${k.city}/${k.uf}`} trailing={<SituacaoPill s={k.status} />} onClick={() => go({ name: 'instituicao', id: k.id })} />)}</List></Section>}
       <Section title="Representantes"><List>{reps.length ? reps.map((r) => <Row key={r.id} leading={<PersonAvatar id={r.personId} size={34} />} title={personName(r.personId)} subtitle={`${r.role} · desde ${date(r.start)}`} trailing={<SituacaoPill s={r.status} />} onClick={staff ? () => go({ name: 'pessoa', id: r.personId }) : undefined} />) : <Row title="Nenhum representante identificado" />}</List></Section>
       {(i.history?.length ?? 0) > 0 && <Section title="Histórico da situação"><StatusTimeline p={{ history: i.history }} /></Section>}
       <div className="flex flex-col gap-2">
         {reviewer && (i.status === 'ativo' || i.status === 'vencido') && <Button variant="secondary" onClick={() => setRenew(i.affiliation?.validUntil ?? '')}>Registrar renovação da filiação</Button>}
         {canRequestSuspension(c) && !own && i.status === 'ativo' && <Button variant="secondary" className="!text-danger" icon={<Ban size={17} />} onClick={() => setSusp(true)}>Pedir suspensão à Secretaria</Button>}
       </div>
+      </>}>
+      <div className="flex items-center gap-3">{i.photo && <img src={i.photo} alt={`Logo de ${i.shortName}`} className="size-14 rounded-xl object-contain" />}<SituacaoPill s={i.status} /></div>
+      {mayConfirm && <Banner tone="info" title="Vínculo aguardando confirmação" action={<Button size="sm" onClick={() => setConfirm(true)}>Confirmar vínculo</Button>}>{i.type === 'federacao' ? 'A CBLP confirma a filiação da federação.' : `A entidade informou que é filiada a ${instName(i.parentId)}.`}</Banner>}
+      {staff && !own && <PainelAnalise kind="instituicao" id={i.id} />}
+      {!own && <Section title="Documentos"><DocumentosConferir docs={docs} reviewer={reviewer} /></Section>}
+      <Section title="Vínculos ativos">
+        <div className="flex flex-wrap gap-2">{byKind.length ? byKind.map(([l, n]) => <span key={l} className="rounded-xl border border-line bg-surface px-3 py-2 text-[13px]"><b className="font-display text-[18px] tnum">{n}</b> {l}</span>) : <span className="text-[13px] text-muted">Nenhum</span>}</div>
+        {vincs.length > 0 && <List>{vincs.slice(0, 12).map((v) => <Row key={v.id} leading={<PersonAvatar id={v.personId} size={34} />} title={personName(v.personId)} subtitle={KIND_LABEL[v.kind]} trailing={<SituacaoPill s={v.status} />} onClick={canViewPerson(c, v.personId) ? () => go({ name: 'pessoa', id: v.personId }) : undefined} />)}</List>}
+      </Section>
+      {kids.length > 0 && <Section title="Entidades filiadas"><List>{kids.map((k) => <Row key={k.id} icon={<Building2 size={18} />} title={k.shortName} subtitle={`${INSTITUTION_TYPE[k.type]} · ${k.city}/${k.uf}`} trailing={<SituacaoPill s={k.status} />} onClick={() => go({ name: 'instituicao', id: k.id })} />)}</List></Section>}
       <ConfirmSheet open={confirm} onClose={() => setConfirm(false)} title="Confirmar vínculo?" description="Depois da confirmação, a Secretaria confere os documentos." confirmLabel="Confirmar" reason={needWhy ? { label: 'Como a federação confirmou', required: true, placeholder: 'Ex.: ofício de 12/03.' } : undefined} onConfirm={(r) => { if (act('confirmInstitution', { id: i.id, reason: r || undefined }) !== false) toast('Vínculo confirmado') }} />
       <Sheet open={renew != null} onClose={() => setRenew(null)} title="Renovar filiação" footer={<Button full disabled={!renew} onClick={() => { if (act('renewAffiliation', { id: i.id, until: renew! }) !== false) { toast('Filiação renovada'); setRenew(null) } }}>Salvar</Button>}>
         <Field label="Válida até" htmlFor="rn-until"><Input id="rn-until" type="date" value={renew ?? ''} onChange={(e) => setRenew(e.target.value)} /></Field>

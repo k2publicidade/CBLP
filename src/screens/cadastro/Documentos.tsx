@@ -103,7 +103,7 @@ export function Documentos() {
   const rest = docs.filter((d) => !todo.includes(d))
   const certs = c.db.certificates.filter((x) => x.personId === who)
   return (
-    <Screen title="Meus documentos" back subtitle="Envie, acompanhe a conferência e renove antes do vencimento.">
+    <Screen title="Meus documentos" back layout="narrow" subtitle="Envie, acompanhe a conferência e renove antes do vencimento.">
       {people.length > 1 && <Chips value={who} onChange={setWho} options={people.map((id) => ({ value: id, label: id === c.userId ? 'Eu' : personName(id).split(' ')[0] }))} />}
       {todo.length > 0 && <Section title="Precisam de atenção"><List>{todo.map((d) => <DocRow key={d.id} d={d} onOpen={() => setOpen(d.id)} />)}</List></Section>}
       <Section title={todo.length ? 'Enviados' : 'Documentos'}>

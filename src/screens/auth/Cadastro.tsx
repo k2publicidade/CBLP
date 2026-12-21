@@ -13,6 +13,8 @@ import type { ProfileId } from '../../data/types'
 import { fieldProblems, personProblems, type InstitutionData, type PersonData, type SignupArgs } from '../../domain/cadastro'
 import { Banner, Button, Field, Input, Select, type PickedFile } from '../../ui'
 import { DocPick } from '../../ui/DocPick'
+import { useDesktop } from '../../ui/useDesktop'
+import { PainelMarca } from './Layout'
 import { samplePhoto } from '../../ui/foto'
 import { cx, relDate } from '../../data/util'
 import { AddressFields, InstitutionFields, NO_GUARDIAN, PersonFields, ProfileFields, badField, type PersonForm } from '../cadastro/campos'
@@ -142,16 +144,30 @@ export function Cadastro({ onBack, verifiedEmail = '' }: { onBack: () => void; v
   }
   const canSample = (!server || (!!devCode && step !== 5)) && [0, 3, 4, 5].includes(step)
 
+  const desktop = useDesktop()
   return (
-    <div className="flex h-full flex-col" data-testid="cadastro">
-      <header className="pad-x shrink-0 pb-3" style={{ paddingTop: 'calc(8px + env(safe-area-inset-top, 0px))' }}>
+    <div className="flex h-full" data-testid="cadastro">
+    {desktop && (
+      <PainelMarca compact>
+        <h2 className="font-display text-[40px] font-bold leading-[1.05]">Crie sua conta em 7 etapas</h2>
+        <ol className="mt-7 flex flex-col gap-1" aria-label="Etapas do cadastro">
+          {STEPS.map(([t], i) => (
+            <li key={t} aria-current={i === step ? 'step' : undefined} className={cx('flex items-center gap-3.5 py-1.5 text-[16px] transition-colors', i === step ? 'font-semibold' : i < step ? 'text-brand-ink/80' : 'text-brand-ink/50')}>
+              <span className={cx('grid size-8 shrink-0 place-items-center rounded-full text-[14px] font-bold tnum', i === step ? 'bg-gold text-gold-ink' : i < step ? 'bg-white/15' : 'border border-white/20')}>{i < step ? <Check size={16} /> : i + 1}</span>{t}
+            </li>
+          ))}
+        </ol>
+      </PainelMarca>
+    )}
+    <div className="flex h-full min-w-0 flex-1 flex-col pc-form">
+      <header className="pad-x shrink-0 pb-3 lg:pb-5 lg:!pt-8" style={{ paddingTop: 'calc(8px + env(safe-area-inset-top, 0px))' }}>
         <div className="flex h-12 items-center gap-2">
           <button onClick={() => (step === 0 || (step === 2 && server) ? onBack() : go(step - 1))} aria-label="Voltar" className="-ml-2 grid size-10 place-items-center rounded-full hover:bg-surface-2"><ChevronLeft size={24} /></button>
           {canSample && <button type="button" onClick={sample} className="ml-auto flex items-center gap-1.5 rounded-full bg-gold-soft px-3 py-1.5 text-[12.5px] font-semibold text-warn"><Sparkles size={14} />Dados de exemplo</button>}
           <span className={cx('text-[13px] font-semibold text-muted tnum', !canSample && 'ml-auto')}>{step + 1} de 7</span>
         </div>
-        <div className="mt-1 flex gap-1.5">{STEPS.map((s, i) => <span key={s[0]} className={cx('h-1 flex-1 rounded-full transition', i <= step ? 'bg-primary' : 'bg-line')} />)}</div>
-        <h1 className="mt-4 font-display text-[28px] font-bold leading-tight">{STEPS[step][0]}</h1>
+        <div className="mt-1 flex gap-1.5 lg:hidden">{STEPS.map((s, i) => <span key={s[0]} className={cx('h-1 flex-1 rounded-full transition', i <= step ? 'bg-primary' : 'bg-line')} />)}</div>
+        <h1 className="mt-4 font-display text-[28px] font-bold leading-tight lg:mt-3 lg:text-[34px]">{STEPS[step][0]}</h1>
         <p className="mt-1 text-[14px] text-muted">{STEPS[step][1]}</p>
       </header>
 
@@ -171,7 +187,7 @@ export function Cadastro({ onBack, verifiedEmail = '' }: { onBack: () => void; v
         </>)}
 
         {step === 2 && (<>
-          <div className="grid gap-2" role="radiogroup" aria-label="Perfil">
+          <div className="grid gap-2 lg:grid-cols-2" role="radiogroup" aria-label="Perfil">
             {([3, 4, 5, 6, 7, 8, 9] as ProfileId[]).map((p) => (
               <button key={p} type="button" role="radio" aria-checked={f.profile === p} onClick={() => { if (p !== f.profile) set({ profile: p, institutionId: '', coachId: '', category: '', data: {}, docs: {}, aceite: {} }) }}
                 className={cx('flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-left transition', f.profile === p ? 'border-primary bg-primary-soft' : 'border-line bg-surface')}>
@@ -236,8 +252,9 @@ export function Cadastro({ onBack, verifiedEmail = '' }: { onBack: () => void; v
       </div>
 
       <div className="pad-x shrink-0 border-t border-line bg-surface pt-3" style={{ paddingBottom: 'calc(12px + env(safe-area-inset-bottom, 0px))' }}>
-        <Button size="lg" full disabled={busy} onClick={next}>{busy ? 'Aguarde…' : step === 6 ? 'Enviar cadastro' : 'Continuar'}</Button>
+        <Button size="lg" full className="lg:ml-auto lg:!flex lg:!w-[220px]" disabled={busy} onClick={next}>{busy ? 'Aguarde…' : step === 6 ? 'Enviar cadastro' : 'Continuar'}</Button>
       </div>
+    </div>
     </div>
   )
 }

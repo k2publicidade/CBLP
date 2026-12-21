@@ -62,5 +62,5 @@ export const versionsOf = (v: Aceite) => Object.fromEntries((Object.keys(v) as T
 
 export function Termo({ id }: { id: TermoId }) {
   const t = TERMOS[id]
-  return <Screen title={t.title} back subtitle={`Versão ${t.version}`}><Section><TermoTexto id={id} /></Section></Screen>
+  return <Screen title={t.title} back layout="narrow" subtitle={`Versão ${t.version}`}><Section><TermoTexto id={id} /></Section></Screen>
 }

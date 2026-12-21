@@ -1,3 +1,5 @@
+import { LogoMark } from '../../ui/Logo'
+import { Textura } from '../auth/Layout'
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import { ShieldCheck, WifiOff, Sun, ChevronLeft, ScanLine, CircleAlert, CheckCircle2, XCircle } from 'lucide-react'
@@ -55,7 +57,7 @@ export function Carteirinha() {
   const blocked = p.status !== 'ativo' || g.status !== 'ativo'
 
   return (
-    <Screen title="Carteirinha" back subtitle="Mostre esta tela para comprovar sua identificação na CBLP.">
+    <Screen title="Carteirinha" back subtitle="Mostre esta tela para comprovar sua identificação na CBLP." layout="narrow">
       {holders.length > 1 && <Chips value={who} onChange={(x) => { setWho(x); setGid('') }} options={holders.map((id) => ({ value: id, label: id === c.userId ? 'Eu' : personName(id).split(' ')[0] }))} />}
       {grants.length > 1 && <Segmented value={g.id} onChange={setGid} options={grants.map((x) => ({ value: x.id, label: PROFILES[x.profile].short }))} />}
       <IdCard p={p} g={g} instName={inst?.name ?? ''} category={g.profile === 3 || g.profile === 4 ? sportCategory(p) || undefined : g.profile === 6 ? g.data?.nivel : undefined} until={until} blocked={blocked} bright={bright} />
@@ -66,11 +68,11 @@ export function Carteirinha() {
       ) : (
         <p className="flex items-center gap-2 text-[12.5px] text-muted"><ShieldCheck size={15} className="text-ok" />Situação conferida agora · {dateTime(new Date().toISOString())}</p>
       )}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2 lg:max-w-[480px]">
         <Button variant="secondary" icon={<Sun size={17} />} onClick={() => setBright(!bright)}>{bright ? 'Brilho normal' : 'Destacar QR'}</Button>
         <Button variant="secondary" icon={<ScanLine size={17} />} onClick={() => go({ name: 'verificar', code: verifyCode(p, g) })}>Conferir</Button>
       </div>
-      <p className="text-[12.5px] leading-snug text-muted">Quem ler o QR vê apenas nome abreviado, função, instituição, situação e vigência. Nenhum documento ou dado de contato é exibido.</p>
+      <p className="text-[12.5px] leading-snug text-muted lg:max-w-[480px]">Quem ler o QR vê apenas nome abreviado, função, instituição, situação e vigência. Nenhum documento ou dado de contato é exibido.</p>
     </Screen>
   )
 }
@@ -79,13 +81,11 @@ export function IdCard({ p, g, instName, category, until, blocked, bright }: { p
   const code = verifyCode(p, g)
   const qr = useQr(`https://app.cblp.org.br/verificar/${code}`)
   return (
-    <div className={cx('relative overflow-hidden rounded-[22px] bg-brand text-brand-ink shadow-xl transition', bright && 'ring-4 ring-gold')}>
-      <svg className="pointer-events-none absolute -right-24 -top-24 opacity-[.07]" width="300" height="300" viewBox="0 0 100 100" aria-hidden>
-        {[46, 37, 28].map((r) => <circle key={r} cx="50" cy="50" r={r} fill="none" stroke="currentColor" strokeWidth="6" />)}
-      </svg>
+    <div className={cx('relative overflow-hidden rounded-[22px] bg-brand text-brand-ink shadow-xl lg:max-w-[480px] transition', bright && 'ring-4 ring-gold')}>
+      <Textura className="pointer-events-none absolute -right-24 -top-20 w-[300px] opacity-[.07]" />
       <div className="relative flex items-center justify-between px-5 pt-4">
-        <span className="font-display text-[15px] font-bold tracking-[.12em]">CBLP</span>
-        <span className="rounded-full bg-gold px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-gold-ink">{PROFILES[g.profile].name}</span>
+        <span className="flex items-center gap-2.5"><LogoMark className="h-8 w-[34px]" /><span className="font-display text-[19px] font-bold tracking-wide">CBLP</span></span>
+        <span className="rounded-full bg-gold px-2.5 py-0.5 text-[12px] font-bold text-gold-ink">{PROFILES[g.profile].name}</span>
       </div>
       <div className="relative flex gap-4 px-5 pb-4 pt-4">
         {p.photo ? <img src={p.photo} alt={`Foto de ${p.name}`} className="h-[88px] w-[66px] shrink-0 rounded-xl object-cover ring-2 ring-white/20" /> : <Avatar name={p.name} hue={p.avatarHue} size={64} />}
@@ -97,13 +97,13 @@ export function IdCard({ p, g, instName, category, until, blocked, bright }: { p
       </div>
       <div className="relative grid grid-cols-3 gap-px border-t border-white/10 bg-white/10 text-[11px]">
         {[['Situação', SITUACAO[blocked ? (p.status === 'ativo' ? g.status : p.status) : 'ativo'].label], [category ? (g.profile === 6 ? 'Nível' : 'Categoria') : 'Âmbito', category ?? (g.scope ? g.scope[0].toUpperCase() + g.scope.slice(1) : '—')], ['Vigência', until ? `até ${date(until)}` : 'Indeterminada']].map(([k, v]) => (
-          <div key={k} className="bg-brand px-3 py-2.5"><div className="uppercase tracking-wider text-brand-ink/55">{k}</div><div className="mt-0.5 text-[13px] font-semibold">{v}</div></div>
+          <div key={k} className="bg-brand px-3 py-2.5"><div className="text-[12px] text-brand-ink/60">{k}</div><div className="mt-0.5 text-[13px] font-semibold">{v}</div></div>
         ))}
       </div>
       <div className={cx('relative flex items-center gap-4 p-4 transition', bright ? 'bg-white' : 'bg-[#F4F6FA]')}>
         <div className="size-[116px] shrink-0 rounded-lg bg-white p-2" dangerouslySetInnerHTML={{ __html: qr }} aria-label="QR code de conferência" role="img" />
         <div className="min-w-0 text-[#0E1A2E]">
-          <div className="text-[12px] font-semibold uppercase tracking-wider text-[#56647B]">Conferência</div>
+          <div className="text-[13px] font-semibold text-[#56647B]">Conferência</div>
           <div className="mt-1 font-mono text-[12.5px] [overflow-wrap:anywhere]">{code}</div>
           <div className="mt-2 text-[12px] leading-snug text-[#56647B]">Aponte a câmera ou digite o código em app.cblp.org.br/verificar</div>
         </div>
@@ -169,5 +169,5 @@ export function Verificar({ code: initial, onClose }: { code?: string; onClose?:
       </div>
     )
   }
-  return <Screen title="Conferir autenticidade" back>{body}</Screen>
+  return <Screen title="Conferir autenticidade" back layout="narrow">{body}</Screen>
 }

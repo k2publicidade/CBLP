@@ -3,6 +3,12 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import { ErrorBoundary } from './ui/ErrorBoundary'
 import './styles.css'
+import { useApp } from './data/store'
+import { startHistory, useNav } from './nav'
+
+startHistory()
+// Só no desenvolvimento: permite abrir uma tela direto pelo console e pelos roteiros de captura.
+if (import.meta.env.DEV) Object.assign(window, { cblp: { useApp, useNav } })
 
 createRoot(document.getElementById('root')!).render(<StrictMode><ErrorBoundary><App /></ErrorBoundary></StrictMode>)
 

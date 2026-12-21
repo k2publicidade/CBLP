@@ -64,7 +64,7 @@ export function MinhasAtividades() {
   const [tab, setTab] = useState<Activity['state']>('pendente')
   const list = acts.filter((a) => a.state === tab)
   return (
-    <Screen title="Minhas atividades" back subtitle="Solicitações, documentos, treinos e cursos em um só lugar.">
+    <Screen title="Minhas atividades" back layout="narrow" subtitle="Solicitações, documentos, treinos e cursos em um só lugar.">
       <Segmented value={tab} onChange={setTab} options={[{ value: 'pendente', label: `Pendentes ${acts.filter((a) => a.state === 'pendente').length}` }, { value: 'andamento', label: 'Em andamento' }, { value: 'concluida', label: 'Concluídas' }]} />
       {list.length ? (
         <List>{list.map((a) => {

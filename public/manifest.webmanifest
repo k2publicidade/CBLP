@@ -35,7 +35,7 @@
   "id": "/",
   "scope": "/",
   "description": "Cadastro, carteirinha, demandas, treinos e cursos da Confederação Brasileira de Levantamento de Pesos.",
-  "orientation": "portrait",
+  "orientation": "any",
   "categories": [
     "sports",
     "education",

@@ -6,7 +6,10 @@ import { Avatar, Button, ConfirmSheet, Field, Input } from '../../ui'
 import { ProfileTag, SituacaoPill } from '../../ui/domain'
 import { Verificar } from '../cadastro'
 import { api, ApiError } from '../../data/backend'
+import { useDesktop } from '../../ui/useDesktop'
+import { LogoAnimada, NomeAnimado } from '../../ui/Logo'
 import { Cadastro } from './Cadastro'
+import { PainelMarca, Textura } from './Layout'
 
 /** Contas de demonstração: cobrem os 9 perfis, acumulação e representação de menor. */
 const DEMO: { id: string; note: string }[] = [
@@ -41,14 +44,34 @@ export function Login() {
 function Hero() {
   return (
     <div className="relative overflow-hidden bg-brand text-brand-ink" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
-      <svg className="pointer-events-none absolute -right-16 -top-10 opacity-[.08]" width="300" height="300" viewBox="0 0 100 100" aria-hidden>
-        {[46, 38, 30, 22].map((r) => <circle key={r} cx="50" cy="50" r={r} fill="none" stroke="currentColor" strokeWidth="5" />)}
-      </svg>
-      <div className="pad-x relative pb-8 pt-10">
-        <PlateMark className="h-8 w-20 text-brand-ink" />
-        <div className="mt-5 eyebrow !text-[color:var(--gold)]">Confederação Brasileira de Levantamento de Pesos</div>
-        <h1 className="mt-1.5 font-display text-[38px] font-bold leading-[1.02]">Sua vida esportiva em um só lugar.</h1>
-        <p className="mt-2 max-w-[34ch] text-[14.5px] leading-snug text-brand-ink/75">Cadastro, carteirinha, demandas, treinos e cursos com a mesma conta, do iniciante à gestão nacional.</p>
+      <Textura className="pointer-events-none absolute -right-28 -top-16 w-[340px] opacity-[.07]" />
+      <div className="pad-x relative mx-auto max-w-[560px] pb-8 pt-9">
+        <div className="flex items-center gap-4">
+          <LogoAnimada className="h-[72px] w-[76px]" />
+          <span>
+            <NomeAnimado className="text-[36px] tracking-wide" delay={1.45} />
+            <span className="lg-after mt-0.5 block text-[12.5px] leading-snug text-brand-ink/70" style={{ animationDelay: '1.7s' }}>Confederação Brasileira de<br />Levantamento de Pesos</span>
+          </span>
+        </div>
+        <h1 className="mt-7 font-display text-[36px] font-bold leading-[1.02]">Sua vida esportiva em um só lugar.</h1>
+        <p className="mt-2 max-w-[36ch] text-[14.5px] leading-snug text-brand-ink/75">Cadastro, carteirinha, demandas, treinos e cursos com a mesma conta.</p>
+      </div>
+    </div>
+  )
+}
+
+/** Entrada: em duas colunas no computador, em uma no telefone. */
+function Entrada({ children }: { children: React.ReactNode }) {
+  const desktop = useDesktop()
+  if (!desktop) return <div className="scroll-area h-full"><Hero /><div className="pad-x mx-auto flex max-w-[560px] flex-col gap-6 py-6">{children}</div></div>
+  return (
+    <div className="flex h-full">
+      <PainelMarca />
+      <div className="scroll-area flex min-w-0 flex-1 flex-col px-10">
+        <div className="mx-auto my-auto flex w-full max-w-[560px] flex-col gap-6 py-12">
+          <h2 className="font-display text-[34px] font-bold leading-tight">Entrar na sua conta</h2>
+          {children}
+        </div>
       </div>
     </div>
   )
@@ -90,9 +113,7 @@ function EntrarComCodigo({ onSignup, onVerify }: { onSignup: (email: string) => 
   }
 
   return (
-    <div className="scroll-area h-full">
-      <Hero />
-      <div className="pad-x flex flex-col gap-5 py-6">
+    <Entrada>
         {!sent ? (
           <form onSubmit={pedir} className="flex flex-col gap-3" noValidate>
             <Field label="E-mail cadastrado" htmlFor="lg-email" error={err || undefined} hint="Enviamos um código de acesso. Não é preciso senha.">
@@ -100,8 +121,8 @@ function EntrarComCodigo({ onSignup, onVerify }: { onSignup: (email: string) => 
             </Field>
             <Button type="submit" size="lg" full disabled={busy}>{busy ? 'Enviando…' : 'Receber código'}</Button>
             {demo.length > 0 && (
-              <div className="mt-3 flex flex-col gap-2" data-testid="contas-demo">
-                <div className="eyebrow">Ambiente de testes · entre como</div>
+              <div className="mt-3 grid gap-2 lg:grid-cols-2" data-testid="contas-demo">
+                <h2 className="font-display text-[20px] font-semibold lg:col-span-2">Ambiente de testes: entre como</h2>
                 {demo.map((d) => (
                   <button key={d.id} type="button" disabled={busy} onClick={() => { setEmail(d.email); pedir(undefined, d.email) }}
                     className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3 text-left active:scale-[.99]">
@@ -132,21 +153,7 @@ function EntrarComCodigo({ onSignup, onVerify }: { onSignup: (email: string) => 
         </div>
         <p className="flex items-start gap-2 text-[12px] leading-snug text-muted"><ShieldCheck size={16} className="shrink-0" />Cada acesso fica registrado. Contas de gestão têm sessão mais curta e pedem um novo código periodicamente.</p>
         <p className="text-center text-[12px] text-muted"><a className="underline" href="/termos.html" target="_blank" rel="noreferrer">Termos de uso</a> · <a className="underline" href="/privacidade.html" target="_blank" rel="noreferrer">Política de privacidade</a></p>
-      </div>
-    </div>
-  )
-}
-
-function PlateMark({ className }: { className?: string }) {
-  // Barra com anilhas: a marca do app.
-  return (
-    <svg viewBox="0 0 120 48" className={className} aria-hidden>
-      <rect x="6" y="21" width="108" height="6" rx="2" fill="var(--gold)" />
-      <rect x="18" y="6" width="10" height="36" rx="3" fill="currentColor" />
-      <rect x="30" y="11" width="7" height="26" rx="2.5" fill="currentColor" opacity=".75" />
-      <rect x="92" y="6" width="10" height="36" rx="3" fill="currentColor" />
-      <rect x="83" y="11" width="7" height="26" rx="2.5" fill="currentColor" opacity=".75" />
-    </svg>
+    </Entrada>
   )
 }
 
@@ -169,9 +176,7 @@ function Entrar({ onSignup, onVerify }: { onSignup: () => void; onVerify: () => 
   }
 
   return (
-    <div className="scroll-area h-full">
-      <Hero />
-      <div className="pad-x flex flex-col gap-6 py-6">
+    <Entrada>
         <form onSubmit={submit} className="flex flex-col gap-3" noValidate>
           <Field label="E-mail" htmlFor="login-email">
             <Input id="login-email" type="email" autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); setErr('') }} placeholder="voce@email.com" />
@@ -189,9 +194,9 @@ function Entrar({ onSignup, onVerify }: { onSignup: () => void; onVerify: () => 
         <section className="flex flex-col gap-3">
           <div>
             <h2 className="font-display text-[20px] font-semibold">Contas de demonstração</h2>
-            <p className="text-[13.5px] text-muted">Toque para entrar como cada perfil e ver o app com as permissões dele.</p>
+            <p className="text-[13.5px] text-muted">Escolha uma para entrar e ver o sistema com as permissões do perfil.</p>
           </div>
-          <ul className="grid gap-2">
+          <ul className="grid gap-2 lg:grid-cols-2">
             {DEMO.map(({ id, note }) => {
               const p = db.people.find((x) => x.id === id)
               if (!p) return null
@@ -217,8 +222,7 @@ function Entrar({ onSignup, onVerify }: { onSignup: () => void; onVerify: () => 
           <button onClick={() => setConfirmReset(true)} className="mx-auto mt-1 flex items-center gap-1.5 text-[13px] font-semibold text-muted"><RotateCcw size={14} />Restaurar dados de demonstração</button>
         </section>
         <p className="flex items-start gap-2 text-[12px] leading-snug text-muted"><ShieldCheck size={16} className="shrink-0" />Contas administrativas usam verificação em duas etapas. Dados de demonstração ficam salvos apenas neste aparelho.</p>
-      </div>
       <ConfirmSheet open={confirmReset} onClose={() => setConfirmReset(false)} title="Restaurar dados de demonstração?" description="Tudo o que foi criado ou alterado neste aparelho volta ao estado inicial." confirmLabel="Restaurar" tone="danger" onConfirm={() => { reset(); toast('Dados de demonstração restaurados') }} />
-    </div>
+    </Entrada>
   )
 }

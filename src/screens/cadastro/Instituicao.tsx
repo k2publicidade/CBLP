@@ -8,6 +8,7 @@ import { PROFILE_FIELDS, institutionDocs, institutionProfile } from '../../data/
 import { validCnpj, validPhone, validEmail, validZip } from '../../data/validacao'
 import { canConfirmInstitution, docProblems, fieldProblems, type InstitutionData } from '../../domain/cadastro'
 import type { Institution } from '../../data/types'
+import { useDesktop } from '../../ui/useDesktop'
 import { Banner, Button, Card, Empty, KV, List, Pill, Row, Screen, Section, Segmented, Sheet } from '../../ui'
 import { PersonAvatar, SituacaoPill, instName, personName } from '../../ui/domain'
 import { date, daysUntil, maskCpf } from '../../data/util'
@@ -53,6 +54,7 @@ export function MinhaInstituicao({ id }: { id?: string }) {
   const insts = ownInstitutions(c.db, c.userId)
   const inst = c.db.institutions.find((i) => i.id === (id ?? c.actingInstitutionId ?? insts[0]?.id))
   const [doc, setDoc] = useState<string | null>(null)
+  const pc = useDesktop()
   const [edit, setEdit] = useState(false)
   const [tab, setTab] = useState<'vinculados' | 'cadastro' | 'representantes'>(inst?.status === 'ativo' ? 'vinculados' : 'cadastro')
   if (!inst || (!insts.some((i) => i.id === inst.id) && !has(c, 1, 2))) return <Screen title="Minha instituição" back><Empty icon={<Building2 />} title="Sem representação" text="Somente representantes identificados acessam a área da instituição." /></Screen>
@@ -68,23 +70,8 @@ export function MinhaInstituicao({ id }: { id?: string }) {
     ...children.filter((i) => !i.linkConfirmed && canConfirmInstitution(c, i.id)).map((i) => ({ id: i.id, title: i.shortName, sub: `${INSTITUTION_TYPE[i.type]} · ${i.city}/${i.uf}`, person: undefined, go: () => go({ name: 'instituicao', id: i.id }) })),
   ]
   const missing = docProblems(c.db, inst.id, institutionDocs(institutionProfile(inst)), true)
-  return (
-    <Screen title={inst.shortName} back eyebrow={INSTITUTION_TYPE[inst.type]} subtitle={inst.name}
-      footer={inst.status === 'complementacao' && rep ? <Button full icon={<Send size={17} />} disabled={missing.length > 0} onClick={() => { if (act('resubmit', { kind: 'instituicao', id: inst.id }) !== false) toast('Cadastro reenviado para análise') }}>Reenviar para análise</Button> : undefined}>
-      <Card>
-        <div className="flex flex-wrap items-center gap-2"><SituacaoPill s={inst.status} />{inst.affiliation && <Pill tone={left! <= 30 ? 'warn' : 'neutral'}>Filiação até {date(inst.affiliation.validUntil)}</Pill>}</div>
-        {inst.status !== 'ativo' ? (<>
-          <p className="mt-2 text-[13px] leading-snug text-muted">{SITUACAO_HINT[inst.status]}</p>
-          {['pendente', 'em_analise', 'complementacao'].includes(inst.status) && <div className="mt-4"><Etapas status={inst.status} linked={!!inst.linkConfirmed} /></div>}
-        </>) : (
-          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-            {[['Ativos', vincs.filter((v) => v.status === 'ativo').length], ['Aguardam', waiting.length], [inst.type === 'federacao' ? 'Entidades' : 'Histórico', inst.type === 'federacao' ? children.length : vincs.filter((v) => v.status === 'inativo').length]].map(([k, v]) => (
-              <div key={k} className="rounded-xl bg-surface-2 py-2"><div className="font-display text-[24px] font-bold tnum">{v}</div><div className="text-[12px] text-muted">{k}</div></div>
-            ))}
-          </div>
-        )}
-      </Card>
-      {inst.status === 'complementacao' && <Banner tone="warn" title="O que corrigir"><span className="block font-medium text-ink">{inst.history?.at(-1)?.reason}</span>{missing.length ? <span className="mt-1 block">Falta enviar: {missing.map((d) => d.type).join(', ')}.</span> : <span className="mt-1 block">Confira os dados e reenvie para análise.</span>}</Banner>}
+  // No computador, confirmações e atalhos ficam na coluna da direita; no telefone, antes das abas.
+  const side = (<>
       {waiting.length > 0 && activeRep && <Section title="Aguardam sua confirmação" hint="Confirme só quem de fato faz parte da instituição. Depois disso a Secretaria confere os documentos."><List>{waiting.map((w) => <Row key={w.id} leading={w.person ? <PersonAvatar id={w.person} size={36} /> : <span className="grid size-9 place-items-center rounded-xl bg-primary-soft text-primary"><Building2 size={18} /></span>} title={w.title} subtitle={w.sub} onClick={w.go} />)}</List></Section>}
       {activeRep && (
         <Card>
@@ -102,6 +89,25 @@ export function MinhaInstituicao({ id }: { id?: string }) {
         <Row icon={<MessageCircle size={18} />} title="Mensagens" subtitle={inst.type === 'federacao' ? 'CBLP, entidades, treinadores, atletas e árbitros' : 'Federação, Setor Técnico, treinadores e atletas'} onClick={() => go({ name: 'mensagens' })} />
         {rep.powers.includes('importar_lote') && <Row icon={<Upload size={18} />} title="Incluir participantes em lote" subtitle="Planilha com prévia e relatório" onClick={() => go({ name: 'importacao' })} />}
       </List>}
+  </>)
+  return (
+    <Screen title={inst.shortName} back eyebrow={INSTITUTION_TYPE[inst.type]} subtitle={inst.name} aside={pc && activeRep ? side : undefined}
+      footer={inst.status === 'complementacao' && rep ? <Button full icon={<Send size={17} />} disabled={missing.length > 0} onClick={() => { if (act('resubmit', { kind: 'instituicao', id: inst.id }) !== false) toast('Cadastro reenviado para análise') }}>Reenviar para análise</Button> : undefined}>
+      <Card>
+        <div className="flex flex-wrap items-center gap-2"><SituacaoPill s={inst.status} />{inst.affiliation && <Pill tone={left! <= 30 ? 'warn' : 'neutral'}>Filiação até {date(inst.affiliation.validUntil)}</Pill>}</div>
+        {inst.status !== 'ativo' ? (<>
+          <p className="mt-2 text-[13px] leading-snug text-muted">{SITUACAO_HINT[inst.status]}</p>
+          {['pendente', 'em_analise', 'complementacao'].includes(inst.status) && <div className="mt-4"><Etapas status={inst.status} linked={!!inst.linkConfirmed} /></div>}
+        </>) : (
+          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+            {[['Ativos', vincs.filter((v) => v.status === 'ativo').length], ['Aguardam', waiting.length], [inst.type === 'federacao' ? 'Entidades' : 'Histórico', inst.type === 'federacao' ? children.length : vincs.filter((v) => v.status === 'inativo').length]].map(([k, v]) => (
+              <div key={k} className="rounded-xl bg-surface-2 py-2"><div className="font-display text-[24px] font-bold tnum">{v}</div><div className="text-[12px] text-muted">{k}</div></div>
+            ))}
+          </div>
+        )}
+      </Card>
+      {inst.status === 'complementacao' && <Banner tone="warn" title="O que corrigir"><span className="block font-medium text-ink">{inst.history?.at(-1)?.reason}</span>{missing.length ? <span className="mt-1 block">Falta enviar: {missing.map((d) => d.type).join(', ')}.</span> : <span className="mt-1 block">Confira os dados e reenvie para análise.</span>}</Banner>}
+      {!(pc && activeRep) && side}
       <Segmented value={tab} onChange={setTab} options={[{ value: 'vinculados', label: 'Vinculados' }, { value: 'cadastro', label: 'Cadastro' }, { value: 'representantes', label: 'Representantes' }]} />
       {tab === 'vinculados' && (<>
         <p className="text-[12.5px] text-muted">A instituição vê os vínculos e a situação de cada participante. Documentos, dados de saúde e treinos não aparecem aqui.</p>
@@ -140,7 +146,7 @@ export function Representacao() {
     </Card>
   )
   return (
-    <Screen title="Representação" back subtitle="Responsáveis e comissão técnica são relações com poderes e vigência definidos. Senhas nunca são compartilhadas.">
+    <Screen title="Representação" back layout="narrow" subtitle="Responsáveis e comissão técnica são relações com poderes e vigência definidos. Senhas nunca são compartilhadas.">
       {asHolder.length > 0 && <Section title="Pessoas que você representa ou acompanha">{asHolder.map((g) => block(g, g.subjectId))}</Section>}
       {asHolder.some((g) => g.kind === 'responsavel') && <Button variant="secondary" onClick={() => go({ name: 'documentos' })} icon={<Baby size={17} />}>Documentos de quem você representa</Button>}
       {asSubject.length > 0 && <Section title="Quem pode ver seus dados" hint="Revogar um vínculo encerra o acesso, inclusive dados guardados no aparelho.">{asSubject.map((g) => block(g, g.holderId))}</Section>}

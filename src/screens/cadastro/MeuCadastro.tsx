@@ -98,9 +98,9 @@ export function MeuCadastro() {
   const cat = grants.some((g) => g.profile === 3 || g.profile === 4) ? sportCategory(p) : ''
 
   return (
-    <Screen title={who === c.userId ? 'Meu cadastro' : 'Cadastro'} back
+    <Screen title={who === c.userId ? 'Meu cadastro' : 'Cadastro'} back layout="columns"
       footer={p.status === 'complementacao' && own ? <Button full icon={<Send size={17} />} disabled={missing.length > 0} onClick={() => { if (act('resubmit', { kind: 'pessoa', id: p.id }) !== false) toast('Cadastro reenviado para análise') }}>Reenviar para análise</Button> : undefined}>
-      {people.length > 1 && <Chips value={who} onChange={setWho} options={people.map((id) => ({ value: id, label: id === c.userId ? 'Eu' : firstName(personName(id)) }))} />}
+      {people.length > 1 && <div className="pc-full"><Chips value={who} onChange={setWho} options={people.map((id) => ({ value: id, label: id === c.userId ? 'Eu' : firstName(personName(id)) }))} /></div>}
       <Card>
         <div className="flex items-center gap-3">
           <PersonAvatar id={p.id} size={56} />

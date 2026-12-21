@@ -1,3 +1,4 @@
+import { useDesktop } from '../../ui/useDesktop'
 import { CheckCircle2, Circle, Clock, ExternalLink, Lock, Award, ClipboardCheck, Pencil, Users } from 'lucide-react'
 import { useApp } from '../../data/store'
 import { useCtx, useGo } from '../../nav'
@@ -9,6 +10,7 @@ import { firstName } from '../../data/util'
 
 export function CursoDetalhe({ id }: { id: string }) {
   const c = useCtx()
+  const pc = useDesktop()
   const go = useGo()
   const enroll = useApp((s) => s.enroll)
   const toast = useApp((s) => s.toast)
@@ -62,8 +64,18 @@ export function CursoDetalhe({ id }: { id: string }) {
     footer = <Button full size="lg" onClick={() => go({ name: 'aula', courseId: co.id, lessonId: nl.id })}>{pr > 0 ? 'Continuar curso' : 'Começar curso'}</Button>
   }
 
+  const info = (<>
+      <KV items={[
+        ['Público', <span className="inline-flex flex-wrap justify-end gap-1">{co.audience.map((p) => <ProfileTag key={p} p={p} muted={!mine.includes(p)} />)}</span>],
+        ['Requisitos', co.requirements],
+        ['Carga horária', `${co.hours} horas`],
+        ['Disponibilidade', co.availability],
+        ['Regra de conclusão', co.completionRule],
+        ...(co.instructorIds.length ? [['Instrutores', co.instructorIds.map((i) => personName(i)).join(', ')] as [string, React.ReactNode]] : []),
+      ]} />
+  </>)
   return (
-    <Screen title={co.title} back eyebrow={co.turma ? `Turma ${co.turma}` : 'Curso CBLP'}
+    <Screen title={co.title} back aside={pc ? info : undefined} eyebrow={co.turma ? `Turma ${co.turma}` : 'Curso CBLP'}
       hero={<Cover hue={co.coverHue} className="h-36" />}
       actions={staff ? <Button size="sm" variant="soft" icon={<Pencil size={15} />} onClick={() => go({ name: 'editar-curso', id: co.id })}>Editar</Button> : undefined}
       subtitle={co.summary} footer={footer}>
@@ -78,7 +90,7 @@ export function CursoDetalhe({ id }: { id: string }) {
         <Card>
           <div className="flex items-center justify-between gap-3">
             <div>
-              <div className="eyebrow">Seu progresso</div>
+              <div className="text-[13px] font-semibold text-muted">Seu progresso</div>
               <div className="mt-1 font-display text-[26px] font-bold leading-none tnum">{pr}%</div>
             </div>
             <div className="text-right text-[13px] text-muted">
@@ -109,15 +121,7 @@ export function CursoDetalhe({ id }: { id: string }) {
         </Banner>
       )}
 
-      <KV items={[
-        ['Público', <span className="inline-flex flex-wrap justify-end gap-1">{co.audience.map((p) => <ProfileTag key={p} p={p} muted={!mine.includes(p)} />)}</span>],
-        ['Requisitos', co.requirements],
-        ['Carga horária', `${co.hours} horas`],
-        ['Disponibilidade', co.availability],
-        ['Regra de conclusão', co.completionRule],
-        ...(co.instructorIds.length ? [['Instrutores', co.instructorIds.map((i) => personName(i)).join(', ')] as [string, React.ReactNode]] : []),
-      ]} />
-
+      {!pc && info}
       {!external && co.modules.map((m, mi) => {
         const doneCount = m.lessons.filter((l) => en?.completedLessonIds.includes(l.id)).length
         return (

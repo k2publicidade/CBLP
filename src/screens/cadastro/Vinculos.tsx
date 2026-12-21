@@ -68,7 +68,7 @@ export function Vinculos() {
     if (ok) { toast('Pedido enviado. O atleta ou o responsável responde pelo app.'); setAsk(null); setCode('') }
   }
   return (
-    <Screen title="Vínculos" back subtitle="Mudanças de instituição ou de treinador preservam todo o histórico."
+    <Screen title="Vínculos" back layout="narrow" subtitle="Mudanças de instituição ou de treinador preservam todo o histórico."
       footer={<Button full icon={<Plus size={18} />} onClick={() => go({ name: 'novo-vinculo' })}>Solicitar vínculo ou transferência</Button>}>
       {requests.length > 0 && <Section title="Aguardam sua resposta">{requests.map((r) => (
         <Card key={r.id} className="!border-primary">
@@ -119,7 +119,7 @@ export function NovoVinculo() {
   const pending = c.db.vinculos.some((v) => v.personId === who && v.status === 'pendente')
   const pick = (id: string) => { setWho(id); const v = c.db.vinculos.find((x) => x.personId === id && x.status === 'ativo'); setFrom(v?.id ?? ''); setKind(v?.kind ?? 'atleta'); setInst(''); setCoach(''); setMode('novo') }
   return (
-    <Screen title="Solicitar vínculo" back subtitle="A entidade ou a federação confirma o pedido no app."
+    <Screen title="Solicitar vínculo" back layout="narrow" subtitle="A entidade ou a federação confirma o pedido no app."
       footer={<Button full disabled={!inst || (mode === 'transferencia' && !from)} onClick={() => {
         if (request({ personId: who, kind: k, institutionId: inst, coachId: coach || undefined, transferFromId: mode === 'transferencia' ? from : undefined })) { toast(mode === 'transferencia' ? 'Pedido de transferência enviado' : 'Pedido de vínculo enviado'); back() }
       }}>Enviar pedido</Button>}>

@@ -24,7 +24,7 @@ export function Conta() {
   const admin = isStaff(c) || has(c, 8, 9)
   const unread = unreadMessages(c)
   return (
-    <Screen title="Conta">
+    <Screen title="Conta" layout="columns">
       <Card>
         <div className="flex items-center gap-3">
           <Avatar name={me.name} hue={me.avatarHue} photo={me.photo} size={58} />
@@ -129,7 +129,7 @@ export function Privacidade() {
     setJson(text)
   }
   return (
-    <Screen title="Privacidade e dados" back subtitle="Você controla seus dados. Cada acesso e alteração fica registrado.">
+    <Screen title="Privacidade e dados" back layout="columns" subtitle="Você controla seus dados. Cada acesso e alteração fica registrado.">
       <KV items={[...(['privacidade', 'uso', 'imagem'] as TermoId[]).map((k): [string, string] => { const x = activeConsent(c.db.consents, me.id, k); return [TERMOS[k].title, x ? consentLine(x) : 'Sem aceite'] }), ['Finalidade', 'Registro esportivo, vínculos, competições, treinos e cursos'], ['Imagem dos documentos', 'Você, seu responsável, o Gestor e a equipe interna da CBLP. Entidade, treinador e federação veem só se o documento está válido.'], ['Laudos e exames', 'O sistema não pede laudos, só o atestado de aptidão'], ['No aparelho', 'Cópia limitada para uso sem conexão, apagada ao sair ou ao perder o vínculo']]} />
       <Section title="Quem abriu seus documentos">
         <List>{accesses.slice(0, 8).map((a) => <Row key={a.id} icon={<Eye size={17} />} title={`${personName(a.actorId)} ${a.action}`} subtitle={`${a.docType} · ${dateTime(a.at)}`} />)}

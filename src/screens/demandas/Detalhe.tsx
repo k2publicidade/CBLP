@@ -1,3 +1,4 @@
+import { useDesktop } from '../../ui/useDesktop'
 import { useEffect, useMemo, useState } from 'react'
 import {
   MoreHorizontal, Paperclip, Send, Lock, PauseCircle, Building2, FileText, ArrowRightLeft, UserCheck, CircleHelp,
@@ -56,7 +57,7 @@ function Bubble({ e, mine }: { e: DemandEvent; mine: boolean }) {
         <div className="mb-0.5 text-[12px] text-muted">{mine ? 'Você' : author?.name} · {date(e.at) === date(new Date().toISOString()) ? time(e.at) : dateTime(e.at)}</div>
         <div className={cx('rounded-2xl px-3.5 py-2.5 text-[14.5px] leading-snug [overflow-wrap:anywhere]',
           internal ? 'border border-dashed border-warn/60 bg-warn-soft' : mine ? 'rounded-tr-md bg-primary text-primary-ink' : 'rounded-tl-md border border-line bg-surface')}>
-          {internal && <div className="mb-1 flex items-center gap-1 text-[11.5px] font-semibold uppercase tracking-wide text-warn"><Lock size={12} />Nota interna</div>}
+          {internal && <div className="mb-1 flex items-center gap-1 text-[12.5px] font-semibold text-warn"><Lock size={12} />Nota interna</div>}
           {e.text && <p className="whitespace-pre-wrap">{e.text}</p>}
           {e.attachment && (
             <div className={cx('mt-1 flex items-center gap-2 rounded-xl px-2.5 py-2', mine && !internal ? 'bg-white/15' : 'bg-surface-2')}>
@@ -83,6 +84,7 @@ const EVENT_ICON: Partial<Record<DemandEvent['kind'], JSX.Element>> = {
 type Action = null | 'menu' | 'assign' | 'complement' | 'forward' | 'conclude' | 'cancel' | 'reopen' | 'decide' | 'attach'
 
 export function DemandaDetalhe({ id }: { id: string }) {
+  const desktop = useDesktop()
   const c = useCtx()
   const go = useGo()
   const d = c.db.demands.find((x) => x.id === id)
@@ -167,9 +169,9 @@ export function DemandaDetalhe({ id }: { id: string }) {
   const canCancelOwn = !staff && isAuthor && d.flow === 'atendimento' && open
 
   const footer = staff && !works ? (
-    <p className="text-center text-[13px] text-muted">Consulta. Quem executa é o setor {sector?.name ?? 'Secretaria'}{d.assigneeId ? `, com ${personName(d.assigneeId)}` : ''}.</p>
+    <p className="pc-wide text-center text-[13px] text-muted">Consulta. Quem executa é o setor {sector?.name ?? 'Secretaria'}{d.assigneeId ? `, com ${personName(d.assigneeId)}` : ''}.</p>
   ) : open || staff ? (
-    <div className="flex flex-col gap-2">
+    <div className="pc-wide flex flex-col gap-2">
       {waitingOnMe && <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-warn"><CircleHelp size={14} />{isRecipient ? 'Envie sua resposta para concluir o pedido' : 'Envie o que foi pedido para retomar o atendimento'}</div>}
       {staff && open && (
         <Segmented size="sm" value={mode} onChange={setMode} options={[{ value: 'publica', label: <span className="inline-flex items-center gap-1"><MessageSquare size={13} />Mensagem ao solicitante</span> }, { value: 'interna', label: <span className="inline-flex items-center gap-1"><Lock size={13} />Nota interna</span> }]} />
@@ -200,7 +202,7 @@ export function DemandaDetalhe({ id }: { id: string }) {
 
   return (
     <Screen title={d.subject} back eyebrow={DEMAND_FLOW[d.flow].label}
-      actions={works ? <IconButton label="Ações da demanda" onClick={() => setAction('menu')}><MoreHorizontal size={22} /></IconButton> : canCancelOwn ? <Button size="sm" variant="ghost" onClick={() => setAction('cancel')}>Cancelar</Button> : undefined}
+      actions={works && !desktop ? <IconButton label="Ações da demanda" onClick={() => setAction('menu')}><MoreHorizontal size={22} /></IconButton> : canCancelOwn ? <Button size="sm" variant="ghost" onClick={() => setAction('cancel')}>Cancelar</Button> : undefined}
       subtitle={
         <div className="flex flex-col gap-2">
           <span className="font-mono text-[12.5px] text-ink">{d.protocol}</span>
@@ -211,7 +213,19 @@ export function DemandaDetalhe({ id }: { id: string }) {
           </span>
         </div>
       }
-      footer={footer}>
+      footerAt="bottom" footer={footer} aside={<>
+      <KV items={[
+        ['Solicitante', d.actingInstitutionId ? <span className="inline-flex items-center gap-1"><Building2 size={14} />{instName(d.actingInstitutionId)}<span className="font-normal text-muted"> · {personName(d.authorId)}</span></span> : personName(d.authorId)],
+        ...(d.recipientId ? [['Destinatário', personName(d.recipientId)] as [string, string]] : []),
+        ['Tipo', type?.name ?? '—'],
+        ['Setor', sector?.name ?? 'Aguardando triagem'],
+        ['Responsável', d.assigneeId ? personName(d.assigneeId) : '—'],
+        ['Aberta em', dateTime(d.createdAt)],
+        ['Prazo', d.slaPaused ? 'Suspenso aguardando complemento' : dateTime(d.dueAt)],
+        ...(d.firstResponseAt ? [['Primeira resposta', ago(d.firstResponseAt)] as [string, string]] : []),
+      ]} />
+      {desktop && works && staffActions.length > 0 && <Section title="Ações"><List>{staffActions.map((a) => <Row key={a.key} icon={a.icon} title={a.label} subtitle={a.sub} danger={a.danger} onClick={() => setAction(a.key)} />)}</List></Section>}
+      </>}>
 
       {waitingOnMe && lastComplementAsk?.text && (
         <Banner tone="warn" title={isRecipient ? 'O que foi pedido' : 'O que falta'}>{lastComplementAsk.text}</Banner>
@@ -224,17 +238,6 @@ export function DemandaDetalhe({ id }: { id: string }) {
       )}
 
       <StatusTrack d={d} />
-
-      <KV items={[
-        ['Solicitante', d.actingInstitutionId ? <span className="inline-flex items-center gap-1"><Building2 size={14} />{instName(d.actingInstitutionId)}<span className="font-normal text-muted"> · {personName(d.authorId)}</span></span> : personName(d.authorId)],
-        ...(d.recipientId ? [['Destinatário', personName(d.recipientId)] as [string, string]] : []),
-        ['Tipo', type?.name ?? '—'],
-        ['Setor', sector?.name ?? 'Aguardando triagem'],
-        ['Responsável', d.assigneeId ? personName(d.assigneeId) : '—'],
-        ['Aberta em', dateTime(d.createdAt)],
-        ['Prazo', d.slaPaused ? 'Suspenso aguardando complemento' : dateTime(d.dueAt)],
-        ...(d.firstResponseAt ? [['Primeira resposta', ago(d.firstResponseAt)] as [string, string]] : []),
-      ]} />
 
       <Section title="Descrição">
         <p className="whitespace-pre-wrap rounded-2xl border border-line bg-surface p-4 text-[14.5px] leading-relaxed">{d.description}</p>

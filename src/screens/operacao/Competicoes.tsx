@@ -1,3 +1,4 @@
+import { useDesktop } from '../../ui/useDesktop'
 // Competições: inscrição, convocação, escala de arbitragem e resultados.
 import { useState } from 'react'
 import { CalendarDays, Gavel, MapPin, Medal, Pencil, Plus, Trophy } from 'lucide-react'
@@ -7,7 +8,7 @@ import { SETOR, canEnter, canManageCompetitions, has, inSector, wardsOf } from '
 import { UFS } from '../../data/labels'
 import { entryOptions } from '../../domain/operacao'
 import type { Competition, Entry } from '../../data/types'
-import { Banner, Button, Card, Chips, ConfirmSheet, Empty, Field, Input, KV, List, Pill, Row, Screen, Section, Segmented, Select, Sheet, Textarea } from '../../ui'
+import { Banner, Button, Card, Chips, ConfirmSheet, Empty, Field, Grid, Input, KV, List, Pill, Row, Screen, Section, Segmented, Select, Sheet, Textarea } from '../../ui'
 import { PersonAvatar, instName, personName } from '../../ui/domain'
 import { date, dateShort, daysUntil } from '../../data/util'
 
@@ -28,7 +29,7 @@ export function Competicoes() {
     <Screen title="Competições" back subtitle="Calendário, inscrições, convocações e resultados."
       footer={canManageCompetitions(c) ? <Button full icon={<Plus size={18} />} onClick={() => setEdit(true)}>Nova competição</Button> : undefined}>
       <Segmented value={tab} onChange={setTab} options={[{ value: 'proximas', label: 'Próximas' }, { value: 'realizadas', label: 'Realizadas' }]} />
-      {list.length ? list.map((k) => {
+      {list.length ? <Grid>{list.map((k) => {
         const mine = c.db.entries.filter((e) => e.competitionId === k.id && people.includes(e.personId) && e.status !== 'recusada')
         const ref = k.referees.find((r) => r.personId === c.userId)
         const asks = c.db.entries.filter((e) => e.competitionId === k.id && e.status === 'solicitada' && canEnter(c, e.personId, k.level)).length
@@ -42,7 +43,7 @@ export function Competicoes() {
             </div>
           </Card>
         )
-      }) : <Empty icon={<Trophy />} title={tab === 'proximas' ? 'Nenhuma competição marcada' : 'Nenhuma competição realizada'} />}
+      })}</Grid> : <Empty icon={<Trophy />} title={tab === 'proximas' ? 'Nenhuma competição marcada' : 'Nenhuma competição realizada'} />}
       {edit && <EditarCompeticao onClose={() => setEdit(false)} />}
     </Screen>
   )
@@ -73,6 +74,7 @@ function EditarCompeticao({ k, onClose }: { k?: Competition; onClose: () => void
 
 export function CompeticaoView({ id }: { id: string }) {
   const c = useCtx()
+  const pc = useDesktop()
   const act = useApp((s) => s.act)
   const toast = useApp((s) => s.toast)
   const k = c.db.competitions.find((x) => x.id === id)
@@ -107,8 +109,13 @@ export function CompeticaoView({ id }: { id: string }) {
   const refs = c.db.grants.filter((g) => g.profile === 6 && g.status === 'ativo')
   const myRef = k.referees.find((r) => r.personId === c.userId)
   const num = (s: string) => Number(s.replace(',', '.'))
+  const arbitragem = (<>
+      <Section title="Arbitragem" action={manage ? <Button variant="ghost" size="sm" icon={<Plus size={15} />} onClick={() => setReferee({ personId: refs.find((g) => !k.referees.some((r) => r.personId === g.personId))?.personId ?? '', role: 'Árbitro lateral' })}>Escalar</Button> : undefined}>
+        {k.referees.length ? <List>{k.referees.map((r) => <Row key={r.personId} leading={<PersonAvatar id={r.personId} size={38} />} title={personName(r.personId)} subtitle={r.role} meta={r.actedAt ? <Pill tone="ok">Atuação registrada</Pill> : undefined} trailing={manage && !r.actedAt ? <button className="text-[13px] font-semibold text-danger" onClick={() => { act('setReferee', { competitionId: k.id, personId: r.personId, role: '' }) }}>Retirar</button> : undefined} />)}</List> : <Empty icon={<Gavel />} title="Escala ainda não definida" />}
+      </Section>
+  </>)
   return (
-    <Screen title={k.name} back eyebrow={`${LEVEL[k.level]}${k.uf ? ` · ${k.uf}` : ''}`} actions={manage ? <Button variant="ghost" size="sm" icon={<Pencil size={15} />} onClick={() => setEdit(true)}>Editar</Button> : undefined}
+    <Screen title={k.name} back aside={pc ? arbitragem : undefined} eyebrow={`${LEVEL[k.level]}${k.uf ? ` · ${k.uf}` : ''}`} actions={manage ? <Button variant="ghost" size="sm" icon={<Pencil size={15} />} onClick={() => setEdit(true)}>Editar</Button> : undefined}
       footer={able.length ? <Button full icon={<Plus size={18} />} onClick={() => start(able[0].id)}>{able.length === 1 && self.includes(able[0].id) ? (able[0].id === c.userId ? 'Pedir inscrição' : `Inscrever ${personName(able[0].id).split(' ')[0]}`) : 'Inscrever atleta'}</Button> : undefined}>
       <Card>
         <div className="flex flex-col gap-2 text-[14px]"><span className="flex items-center gap-2"><CalendarDays size={17} className="text-muted" />{period(k)}{!started && ` · em ${daysUntil(k.start)} dias`}</span><span className="flex items-center gap-2"><MapPin size={17} className="text-muted" />{k.city}</span></div>
@@ -139,9 +146,7 @@ export function CompeticaoView({ id }: { id: string }) {
             </>} />
         ))}</List> : <Empty icon={<Medal />} title="Ninguém inscrito ainda" />}
       </Section>
-      <Section title="Arbitragem" action={manage ? <Button variant="ghost" size="sm" icon={<Plus size={15} />} onClick={() => setReferee({ personId: refs.find((g) => !k.referees.some((r) => r.personId === g.personId))?.personId ?? '', role: 'Árbitro lateral' })}>Escalar</Button> : undefined}>
-        {k.referees.length ? <List>{k.referees.map((r) => <Row key={r.personId} leading={<PersonAvatar id={r.personId} size={38} />} title={personName(r.personId)} subtitle={r.role} meta={r.actedAt ? <Pill tone="ok">Atuação registrada</Pill> : undefined} trailing={manage && !r.actedAt ? <button className="text-[13px] font-semibold text-danger" onClick={() => { act('setReferee', { competitionId: k.id, personId: r.personId, role: '' }) }}>Retirar</button> : undefined} />)}</List> : <Empty icon={<Gavel />} title="Escala ainda não definida" />}
-      </Section>
+      {!pc && arbitragem}
 
       {edit && <EditarCompeticao k={k} onClose={() => setEdit(false)} />}
       <Sheet open={!!enter} onClose={() => setEnter(null)} title={direct ? 'Inscrever atleta' : 'Pedir inscrição'} description={direct ? undefined : 'A entidade ou o treinador confirma a inscrição.'}

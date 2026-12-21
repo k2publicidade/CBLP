@@ -43,7 +43,7 @@ export function SessaoView({ id }: { id: string }) {
 
   if (editing) {
     return (
-      <Screen title="Editar sessão" back subtitle={`${s.title} · ${weekday(s.date)}`}
+      <Screen title="Editar sessão" back layout="narrow" subtitle={`${s.title} · ${weekday(s.date)}`}
         footer={<div className="flex gap-2"><Button variant="secondary" full onClick={() => setEditing(false)}>Cancelar</Button><Button full disabled={!draft.length || (published && summary.trim().length < 3)} onClick={save}>{published ? 'Publicar nova versão' : 'Salvar'}</Button></div>}>
         {published && <Banner tone="info" title={`Será criada a versão v${s.version + 1}`}>A versão atual e os resultados já registrados pelos praticantes não são substituídos.</Banner>}
         <Field label="Orientações da sessão" htmlFor="ed-guid" optional><Textarea id="ed-guid" value={guidance} onChange={(e) => setGuidance(e.target.value)} /></Field>
@@ -152,7 +152,7 @@ export function RegistrarExecucao({ sessionId }: { sessionId: string }) {
   const existing = execOf(db, s.id, c.userId)
   if (existing) {
     return (
-      <Screen title="Treino já registrado" back>
+      <Screen title="Treino já registrado" back layout="narrow">
         <Banner tone="ok" title="Você já registrou esta sessão">Para manter o histórico sem duplicidade, cada sessão tem um registro por praticante.</Banner>
         <Button full onClick={() => replace({ name: 'execucao', id: existing.id })}>Ver meu registro</Button>
       </Screen>
@@ -178,7 +178,7 @@ export function RegistrarExecucao({ sessionId }: { sessionId: string }) {
     replace({ name: 'execucao', id })
   }
   return (
-    <Screen title="Registrar treino" back eyebrow={weekday(s.date)} subtitle={s.title}
+    <Screen title="Registrar treino" back layout="narrow" eyebrow={weekday(s.date)} subtitle={s.title}
       footer={<Button full size="lg" disabled={busy} onClick={() => setConfirm(true)} icon={online ? <Send size={18} /> : <WifiOff size={18} />}>{online ? 'Enviar registro' : 'Salvar no aparelho'}</Button>}>
       {!online && <Banner tone="warn" title="Sem conexão">Você pode registrar normalmente. O registro fica salvo no aparelho e é enviado uma vez quando a conexão voltar.</Banner>}
       {s.items.map((it, idx) => {
@@ -199,11 +199,11 @@ export function RegistrarExecucao({ sessionId }: { sessionId: string }) {
             {r.done !== 'nao' && (
               <div className="mt-3 flex items-end gap-3">
                 <div className="flex flex-col gap-1">
-                  <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">Séries feitas</span>
+                  <span className="text-[12px] font-semibold text-muted">Séries feitas</span>
                   <Stepper label="séries" value={r.setsDone} max={it.sets + 3} onChange={(v) => set(it.id, { setsDone: v })} />
                 </div>
                 <label className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">Carga usada</span>
+                  <span className="text-[12px] font-semibold text-muted">Carga usada</span>
                   <input id={`load-${it.id}`} value={r.loadUsed} onChange={(e) => set(it.id, { loadUsed: e.target.value })} placeholder="ex.: 64 kg"
                     className="h-9 w-full min-w-0 rounded-lg border border-line bg-surface px-2.5 text-[15px] tnum focus:border-primary focus:outline-none" />
                 </label>
@@ -280,8 +280,8 @@ export function ExecucaoView({ id }: { id: string }) {
   return (
     <Screen title={s.title} back eyebrow={mine ? 'Meu registro' : `Registro de ${firstName(athlete.name)}`}
       subtitle={`${weekday(s.date)} · registrado em ${dateTime(ex.at)}`}
-      footer={coach ? (
-        <div className="flex items-end gap-2">
+      footerAt="bottom" footer={coach ? (
+        <div className="pc-wide flex items-end gap-2">
           <Textarea id="fb-text" value={text} onChange={(e) => setText(e.target.value)} placeholder="Escreva a devolutiva e os ajustes…" className="!min-h-12 flex-1" rows={1} />
           <Button aria-label="Enviar devolutiva" onClick={send} disabled={text.trim().length < 2} icon={<Send size={18} />}>Enviar</Button>
         </div>
@@ -293,7 +293,7 @@ export function ExecucaoView({ id }: { id: string }) {
         <Pill>Sessão v{ex.sessionVersion}</Pill>
       </div>
       {ex.sessionVersion !== s.version && <Banner tone="info" icon={<Info size={19} />}>Registrado sobre a versão v{ex.sessionVersion}. A sessão hoje está na v{s.version}; este resultado continua ligado à versão executada.</Banner>}
-      {ex.notes && <Card><div className="eyebrow mb-1">Observação do praticante</div><p className="text-[14.5px]">{ex.notes}</p></Card>}
+      {ex.notes && <Card><div className="mb-1 text-[13px] font-semibold text-muted">Observação do praticante</div><p className="text-[14.5px]">{ex.notes}</p></Card>}
 
       <Section title="Planejado x executado">
         <div className="overflow-hidden rounded-2xl border border-line bg-surface divide-y divide-line">
@@ -306,8 +306,8 @@ export function ExecucaoView({ id }: { id: string }) {
                   {r ? <Pill tone={RESULT_LABEL[r.done].tone}>{RESULT_LABEL[r.done].label}</Pill> : <Pill>Item novo</Pill>}
                 </div>
                 <div className="mt-1.5 grid grid-cols-2 gap-2 text-[13px]">
-                  <div className="rounded-lg bg-surface-2 px-2.5 py-1.5"><div className="text-[11px] font-semibold uppercase tracking-wide text-muted">Planejado</div><div className="font-display text-[15px] font-semibold tnum">{itemLine(it)}</div></div>
-                  <div className="rounded-lg bg-primary-soft px-2.5 py-1.5"><div className="text-[11px] font-semibold uppercase tracking-wide text-muted">Executado</div><div className="font-display text-[15px] font-semibold tnum">{r ? `${r.setsDone} séries${r.loadUsed && r.loadUsed !== '—' ? ` · ${r.loadUsed}` : ''}` : '—'}</div></div>
+                  <div className="rounded-lg bg-surface-2 px-2.5 py-1.5"><div className="text-[12px] font-semibold text-muted">Planejado</div><div className="font-display text-[15px] font-semibold tnum">{itemLine(it)}</div></div>
+                  <div className="rounded-lg bg-primary-soft px-2.5 py-1.5"><div className="text-[12px] font-semibold text-muted">Executado</div><div className="font-display text-[15px] font-semibold tnum">{r ? `${r.setsDone} ${r.setsDone === 1 ? 'série' : 'séries'}${r.loadUsed && r.loadUsed !== '—' ? ` · ${r.loadUsed}` : ''}` : '—'}</div></div>
                 </div>
                 {r?.note && <p className="mt-1.5 text-[13px] text-muted">“{r.note}”</p>}
               </div>

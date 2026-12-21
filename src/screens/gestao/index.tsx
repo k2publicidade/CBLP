@@ -4,8 +4,9 @@ import { useApp } from '../../data/store'
 import { useCtx, useGo, useNav } from '../../nav'
 import { activeGrants, allGrants, canImport, canReviewRegistrations, canSendAnnouncements, canSeeAccessLog, canSeeDocumentStatus, canViewPerson, has, isStaff, profilesOf, representedInstitutions, scopeInstitutionIds, canManageCourses, type Ctx } from '../../data/permissions'
 import { INSTITUTION_TYPE, PROFILES, SITUACAO, UFS } from '../../data/labels'
-import type { Person, ProfileId, Situacao, DocumentRec } from '../../data/types'
-import { Avatar, Banner, Button, Card, Checkbox, Chips, ConfirmSheet, Empty, Field, Input, KV, List, Pill, Row, Screen, Section, Segmented, Select, Sheet, Stat, Textarea, Timeline, Search } from '../../ui'
+import type { Person, ProfileId, Route, Situacao, DocumentRec } from '../../data/types'
+import { Avatar, Banner, Button, Card, Checkbox, Chips, ConfirmSheet, Empty, Field, Grid, Input, KV, List, Pill, Row, Screen, Section, Segmented, Select, Sheet, Stat, Textarea, Table, Timeline, Search } from '../../ui'
+import { useDesktop } from '../../ui/useDesktop'
 import { DocPill, ProfileTag, SituacaoPill, personName, instName, PersonAvatar } from '../../ui/domain'
 import { linkConfirmed } from '../../domain/cadastro'
 import { CargoFields, cargoOk } from './Ficha'
@@ -32,6 +33,7 @@ function inScope(c: Ctx, p: Person) {
 // ---------------- Hub ----------------
 
 export function Gestao() {
+  const desktop = useDesktop()
   const c = useCtx()
   const go = useGo()
   if (!isStaff(c) && !has(c, 8, 9)) return <NoAccess title="Gestão" />
@@ -43,28 +45,36 @@ export function Gestao() {
   const docs = c.db.documents.filter((d) => d.status === 'em_analise' && canSeeDocumentStatus(c, d) && (d.ownerKind === 'pessoa' ? people.some((p) => p.id === d.ownerId) : scope === 'all' || scope.includes(d.ownerId)))
   const open = c.db.demands.filter((d) => d.status !== 'concluida' && d.status !== 'cancelada' && !(d.flow === 'gestao' && !d.recipientId) && (isStaff(c) || (d.actingInstitutionId && scope !== 'all' && scope.includes(d.actingInstitutionId))))
   const late = open.filter((d) => daysUntil(d.dueAt) < 0 && !d.slaPaused)
+  const areas: { ok: boolean; icon: typeof Users; title: string; sub: string; to: Route; n?: number }[] = [
+    { ok: true, icon: Users, title: 'Cadastros e vínculos', sub: 'Busca, análise, duplicidades e exportação', to: { name: 'cadastros' } },
+    { ok: true, icon: Building2, title: 'Instituições', sub: 'Federações, clubes, associações e núcleos', to: { name: 'instituicoes' }, n: pendingI.length },
+    { ok: true, icon: Trophy, title: 'Competições', sub: 'Inscrições, convocação, escala e resultados', to: { name: 'competicoes' } },
+    { ok: true, icon: MessageCircle, title: 'Mensagens', sub: 'Conversas com filiados, setores e instituições', to: { name: 'mensagens' } },
+    { ok: isStaff(c), icon: Network, title: 'Equipe e setores', sub: 'Organograma, cargos e responsáveis', to: { name: 'equipe' } },
+    { ok: canImport(c), icon: Upload, title: 'Importação em lote', sub: 'Planilha com prévia e relatório', to: { name: 'importacao' } },
+    { ok: canSendAnnouncements(c), icon: Megaphone, title: 'Comunicados', sub: 'Envio segmentado com confirmação de leitura', to: { name: 'comunicados' } },
+    { ok: true, icon: BarChart3, title: 'Indicadores', sub: 'Solicitações, prazos e conclusões', to: { name: 'indicadores' } },
+    { ok: canManageCourses(c), icon: GraduationCap, title: 'Cursos', sub: 'Publicação, matrículas e relatórios', to: { name: 'gestao-cursos' } },
+    { ok: true, icon: ScrollText, title: 'Auditoria', sub: 'Quem fez o quê, quando e em qual contexto', to: { name: 'auditoria' } },
+    { ok: canSeeAccessLog(c), icon: Eye, title: 'Acessos a documentos', sub: 'Quem abriu, enviou ou conferiu cada documento', to: { name: 'acessos' } },
+  ].filter((x) => x.ok) as never
   return (
     <Screen title="Gestão" subtitle={scopeLabel(c)}>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-4">
         <Stat label="Cadastros para analisar" value={pendingPeople.length} onClick={() => go({ name: 'cadastros' })} />
         <Stat label="Vínculos pendentes" value={pendingV.length} onClick={() => go({ name: 'cadastros' })} />
         <Stat label="Documentos em análise" value={docs.length} onClick={() => go({ name: 'cadastros' })} />
         <Stat label="Demandas vencidas" value={late.length} tone={late.length ? 'danger' : undefined} sub={`${open.length} em aberto`} onClick={() => useNav.getState().reset({ name: 'demandas', tab: 'todas' })} />
       </div>
       <Section title="Áreas">
-        <List>
-          <Row icon={<Users size={18} />} title="Cadastros e vínculos" subtitle="Busca, análise, duplicidades e exportação" onClick={() => go({ name: 'cadastros' })} />
-          <Row icon={<Building2 size={18} />} title="Instituições" subtitle="Federações, clubes, associações e núcleos" trailing={pendingI.length ? <Pill tone="warn">{pendingI.length} para analisar</Pill> : undefined} onClick={() => go({ name: 'instituicoes' })} />
-          <Row icon={<Trophy size={18} />} title="Competições" subtitle="Inscrições, convocação, escala e resultados" onClick={() => go({ name: 'competicoes' })} />
-          <Row icon={<MessageCircle size={18} />} title="Mensagens" subtitle="Conversas com filiados, setores e instituições" onClick={() => go({ name: 'mensagens' })} />
-          {isStaff(c) && <Row icon={<Network size={18} />} title="Equipe e setores" subtitle="Organograma, cargos e responsáveis" onClick={() => go({ name: 'equipe' })} />}
-          {canImport(c) && <Row icon={<Upload size={18} />} title="Importação em lote" subtitle="Planilha com prévia e relatório" onClick={() => go({ name: 'importacao' })} />}
-          {canSendAnnouncements(c) && <Row icon={<Megaphone size={18} />} title="Comunicados" subtitle="Envio segmentado com confirmação de leitura" onClick={() => go({ name: 'comunicados' })} />}
-          <Row icon={<BarChart3 size={18} />} title="Indicadores" subtitle="Solicitações, prazos e conclusões" onClick={() => go({ name: 'indicadores' })} />
-          {canManageCourses(c) && <Row icon={<GraduationCap size={18} />} title="Cursos" subtitle="Publicação, matrículas e relatórios" onClick={() => go({ name: 'gestao-cursos' })} />}
-          <Row icon={<ScrollText size={18} />} title="Auditoria" subtitle="Quem fez o quê, quando e em qual contexto" onClick={() => go({ name: 'auditoria' })} />
-          {canSeeAccessLog(c) && <Row icon={<Eye size={18} />} title="Acessos a documentos" subtitle="Quem abriu, enviou ou conferiu cada documento" onClick={() => go({ name: 'acessos' })} />}
-        </List>
+        {desktop ? (
+          <Grid cols={3}>{areas.map((x) => (
+            <Card key={x.title} onClick={() => go(x.to)} className="flex items-start gap-4">
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary"><x.icon size={21} /></span>
+              <span className="min-w-0 flex-1"><span className="block font-display text-[19px] font-semibold leading-tight">{x.title}</span><span className="mt-1 block text-[13.5px] leading-snug text-muted">{x.sub}</span>{!!x.n && <Pill tone="warn" className="mt-2">{x.n} para analisar</Pill>}</span>
+            </Card>
+          ))}</Grid>
+        ) : <List>{areas.map((x) => <Row key={x.title} icon={<x.icon size={18} />} title={x.title} subtitle={x.sub} trailing={x.n ? <Pill tone="warn">{x.n} para analisar</Pill> : undefined} onClick={() => go(x.to)} />)}</List>}
       </Section>
       {!isStaff(c) && <p className="text-[12.5px] text-muted">A federação vê os registros do seu âmbito. Informações individuais restritas, como saúde e treinos, não ficam disponíveis por padrão.</p>}
     </Screen>
@@ -74,6 +84,7 @@ export function Gestao() {
 // ---------------- Cadastros ----------------
 
 export function Cadastros() {
+  const desktop = useDesktop()
   const c = useCtx()
   const go = useGo()
   const toast = useApp((s) => s.toast)
@@ -120,15 +131,30 @@ export function Cadastros() {
       footer={podeConvidar ? <Button full variant="secondary" icon={<Plus size={18} />} onClick={() => setConvite(true)}>Convidar pessoa</Button> : undefined}>
       <ConvidarSheet open={convite} onClose={() => setConvite(false)} />
       <Chips value={tab} onChange={setTab} options={[{ value: 'analisar', label: 'Para analisar', count: groups.analisar.length }, { value: 'vinculo', label: 'Vínculo a confirmar', count: groups.vinculo.length }, { value: 'exigencia', label: 'Com exigência', count: groups.exigencia.length }, { value: 'vencido', label: 'Vencidos e suspensos', count: groups.vencido.length }, { value: 'todos', label: 'Todos', count: base.length }]} />
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-center [&>:first-child]:xl:w-[340px]">
       <Search value={q} onChange={setQ} placeholder="Buscar por nome, matrícula ou e-mail" />
-      <div className="grid grid-cols-2 gap-2">
-        <Select aria-label="Perfil" value={profile} onChange={(e) => setProfile(e.target.value)} className="!h-10 !text-[14px]"><option value="">Todos os perfis</option>{Object.entries(PROFILES).map(([k, v]) => <option key={k} value={k}>{k} · {v.short}</option>)}</Select>
-        <Select aria-label="Situação" value={sit} onChange={(e) => setSit(e.target.value)} className="!h-10 !text-[14px]"><option value="">Toda situação</option>{Object.entries(SITUACAO).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</Select>
-        <Select aria-label="Instituição" value={inst} onChange={(e) => setInst(e.target.value)} className="!h-10 !text-[14px]"><option value="">Toda instituição</option>{insts.map((i) => <option key={i.id} value={i.id}>{i.shortName}</option>)}</Select>
-        <Select aria-label="UF" value={uf} onChange={(e) => setUf(e.target.value)} className="!h-10 !text-[14px]"><option value="">Todas as UFs</option>{UFS.map((u) => <option key={u}>{u}</option>)}</Select>
+      <div className="grid grid-cols-2 gap-2 xl:flex-1 lg:grid-cols-4">
+        <Select aria-label="Perfil" value={profile} onChange={(e) => setProfile(e.target.value)} className="!h-10 lg:!h-11 !text-[14px]"><option value="">Todos os perfis</option>{Object.entries(PROFILES).map(([k, v]) => <option key={k} value={k}>{k} · {v.short}</option>)}</Select>
+        <Select aria-label="Situação" value={sit} onChange={(e) => setSit(e.target.value)} className="!h-10 lg:!h-11 !text-[14px]"><option value="">Toda situação</option>{Object.entries(SITUACAO).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</Select>
+        <Select aria-label="Instituição" value={inst} onChange={(e) => setInst(e.target.value)} className="!h-10 lg:!h-11 !text-[14px]"><option value="">Toda instituição</option>{insts.map((i) => <option key={i.id} value={i.id}>{i.shortName}</option>)}</Select>
+        <Select aria-label="UF" value={uf} onChange={(e) => setUf(e.target.value)} className="!h-10 lg:!h-11 !text-[14px]"><option value="">Todas as UFs</option>{UFS.map((u) => <option key={u}>{u}</option>)}</Select>
+      </div>
       </div>
       <div className="text-[13px] text-muted tnum">{list.length} resultado(s)</div>
-      {list.length ? (
+      {list.length && desktop ? (
+        <Table label="Cadastros" rows={list} rowKey={(p) => p.id} onRow={(p) => go({ name: 'pessoa', id: p.id })} columns={[
+          { head: 'Nome', cell: (p) => <div className="flex items-center gap-3"><Avatar name={p.name} hue={p.avatarHue} photo={p.photo} size={38} /><div className="min-w-0"><div className="font-semibold leading-snug">{p.name}</div><div className="font-mono text-[12px] text-muted">{p.cblpId}</div></div></div> },
+          { head: 'Perfil', cell: (p) => { const on = profilesOf(c.db, p.id), ask = allGrants(c.db, p.id)[0]; return on.length ? <div className="flex flex-wrap gap-1">{on.map((x) => <ProfileTag key={x} p={x} muted />)}</div> : <span className="text-[13px] text-muted">{ask ? `Pediu ${PROFILES[ask.profile].short}` : 'Responsável legal'}</span> } },
+          { head: 'Instituição', cell: (p) => <span className="text-[13.5px]">{[...new Set(c.db.vinculos.filter((v) => v.personId === p.id && v.status !== 'inativo' && v.status !== 'rejeitado').map((v) => instName(v.institutionId)))].join(', ') || '—'}</span> },
+          { head: 'Município', cell: (p) => <span className="whitespace-nowrap text-[13.5px]">{p.city ? `${p.city}/${p.uf}` : '—'}</span> },
+          { head: 'Situação', cell: (p) => <SituacaoPill s={p.status} /> },
+          { head: 'Pendências', cell: (p) => {
+            const pv = c.db.vinculos.filter((v) => v.personId === p.id && v.status === 'pendente').length, pd = docsOf(p)
+            const dup = isStaff(c) && dupOf(c.db, p)
+            return pv || pd || dup ? <div className="flex flex-wrap gap-1">{pv > 0 && <Pill tone="info">{pv} vínculo(s)</Pill>}{pd > 0 && <Pill tone="info">{pd} documento(s)</Pill>}{dup && <Pill tone="warn"><AlertTriangle size={12} />Possível duplicidade</Pill>}</div> : <span className="text-muted">—</span>
+          } },
+        ]} />
+      ) : list.length ? (
         <List>{list.map((p) => {
           const dup = isStaff(c) ? dupOf(c.db, p) : undefined
           const pv = c.db.vinculos.filter((v) => v.personId === p.id && v.status === 'pendente').length
@@ -214,6 +240,7 @@ function NovaInstituicaoSheet({ open, onClose }: { open: boolean; onClose: () =>
 }
 
 export function Instituicoes() {
+  const desktop = useDesktop()
   const c = useCtx()
   const go = useGo()
   const [type, setType] = useState('todas')
@@ -225,13 +252,21 @@ export function Instituicoes() {
   return (
     <Screen title="Instituições" back subtitle={scopeLabel(c)} footer={podeCriar ? <Button full icon={<Plus size={18} />} onClick={() => setNova(true)}>Nova instituição</Button> : undefined}>
       <NovaInstituicaoSheet open={nova} onClose={() => setNova(false)} />
-      <Search value={q} onChange={setQ} placeholder="Buscar instituição ou município" />
+      <div className="lg:w-[420px]"><Search value={q} onChange={setQ} placeholder="Buscar instituição ou município" /></div>
       <Chips value={type} onChange={setType} options={[{ value: 'todas', label: 'Todas' }, ...(['federacao', 'clube', 'associacao', 'nucleo'] as const).map((t) => ({ value: t, label: INSTITUTION_TYPE[t], count: c.db.institutions.filter((i) => i.type === t && (scope === 'all' || scope.includes(i.id))).length }))]} />
-      <List>{list.map((i) => {
+      {!list.length ? <Empty icon={<SearchX />} title="Nenhuma instituição encontrada" text="Ajuste a busca ou os filtros." /> : desktop ? <Table label="Instituições" rows={list} rowKey={(i) => i.id} onRow={(i) => go({ name: 'instituicao', id: i.id })} columns={[
+        { head: 'Instituição', cell: (i) => <div className="flex items-center gap-3"><span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-primary-soft text-primary">{i.photo ? <img src={i.photo} alt="" className="size-full object-contain" /> : <Building2 size={19} />}</span><div className="min-w-0"><div className="font-semibold leading-snug">{i.shortName}</div><div className="text-[12.5px] text-muted">{i.name}</div></div></div> },
+        { head: 'Tipo', cell: (i) => INSTITUTION_TYPE[i.type] },
+        { head: 'Município', cell: (i) => <span className="whitespace-nowrap">{i.city}/{i.uf}</span> },
+        { head: 'Filiada a', cell: (i) => (i.parentId ? instName(i.parentId) : '—') },
+        { head: 'Vínculos', align: 'right', cell: (i) => c.db.vinculos.filter((v) => v.institutionId === i.id && v.status === 'ativo').length },
+        { head: 'Filiação', cell: (i) => { if (!i.affiliation) return '—'; const left = daysUntil(i.affiliation.validUntil); return <span className={cx('whitespace-nowrap', left <= 30 && 'font-semibold text-warn')}>{left < 0 ? 'Vencida em' : 'Até'} {date(i.affiliation.validUntil)}</span> } },
+        { head: 'Situação', cell: (i) => <SituacaoPill s={i.status} /> },
+      ]} /> : <List>{list.map((i) => {
         const left = i.affiliation ? daysUntil(i.affiliation.validUntil) : null
         return <Row key={i.id} icon={<Building2 size={18} />} title={i.shortName} subtitle={`${INSTITUTION_TYPE[i.type]} · ${i.city}/${i.uf}${i.parentId ? ' · ' + instName(i.parentId) : ''}`} onClick={() => go({ name: 'instituicao', id: i.id })}
           meta={<><SituacaoPill s={i.status} />{left != null && left <= 30 && <Pill tone="warn">Filiação vence em {left} dias</Pill>}<span className="text-[12px] text-muted tnum">{c.db.vinculos.filter((v) => v.institutionId === i.id && v.status === 'ativo').length} vínculos</span></>} />
-      })}</List>
+      })}</List>}
     </Screen>
   )
 }
@@ -292,7 +327,7 @@ export function Importacao() {
   const tone = (r: ParsedRow['result']) => (r === 'aceito' ? 'ok' : r === 'revisao' ? 'warn' : 'danger') as 'ok' | 'warn' | 'danger'
   const label = { aceito: 'Aceito', revisao: 'Revisão', rejeitado: 'Rejeitado' }
   return (
-    <Screen title="Importação em lote" back subtitle="Inclua participantes por planilha. Nada é gravado antes da sua confirmação."
+    <Screen title="Importação em lote" back subtitle="Inclua participantes por planilha. Nada é gravado antes da sua confirmação." layout="narrow" footerAt="bottom"
       footer={step === 'previa' ? <div className="flex gap-2"><Button variant="secondary" full onClick={() => setStep('entrada')}>Voltar</Button><Button full disabled={!counts.aceito && !counts.revisao} onClick={confirm}>Importar {counts.aceito + counts.revisao}</Button></div> : step === 'entrada' ? <Button full disabled={!parsed.rows.length || !inst} onClick={() => setStep('previa')}>Ver prévia</Button> : <Button full variant="secondary" onClick={() => { setStep('entrada'); setText(''); setReport(null) }}>Nova importação</Button>}>
       {step === 'entrada' && (<>
         <Field label="Instituição de destino" htmlFor="imp-inst"><Select id="imp-inst" value={inst} onChange={(e) => setInst(e.target.value)}>{insts.map((i) => <option key={i.id} value={i.id}>{i.shortName}</option>)}</Select></Field>
@@ -333,7 +368,7 @@ export function Comunicados() {
   const a = list.find((x) => x.id === open)
   return (
     <Screen title="Comunicados" back subtitle="Envio segmentado. Leitura confirma que a pessoa viu, não que executou algo." footer={<Button full icon={<Plus size={18} />} onClick={() => go({ name: 'novo-comunicado' })}>Novo comunicado</Button>}>
-      {list.length ? list.map((x) => (
+      {list.length ? <Grid>{list.map((x) => (
         <Card key={x.id} onClick={() => setOpen(x.id)}>
           <div className="text-[12px] text-muted">{instName(x.institutionId)} · {dateTime(x.at)} · {x.channels.map((ch) => (ch === 'app' ? 'App' : 'E-mail')).join(' + ')}</div>
           <div className="mt-0.5 font-semibold leading-snug">{x.title}</div>
@@ -341,7 +376,7 @@ export function Comunicados() {
             {[['Enviados', x.recipients.length], ['Entregues', x.delivered.length], ['Lidos', `${pct(x.read.length, x.recipients.length)}%`]].map(([k, v]) => <div key={k} className="rounded-lg bg-surface-2 py-1.5"><div className="font-display text-[19px] font-bold tnum">{v}</div><div className="text-muted">{k}</div></div>)}
           </div>
         </Card>
-      )) : <Empty icon={<Megaphone />} title="Nenhum comunicado enviado" />}
+      ))}</Grid> : <Empty icon={<Megaphone />} title="Nenhum comunicado enviado" />}
       <Sheet open={!!a} onClose={() => setOpen(null)} title={a?.title ?? ''} description={a ? `${personName(a.authorId)} · ${dateTime(a.at)}` : ''}>
         {a && <>
           <p className="text-[14.5px] leading-relaxed">{a.body}</p>
@@ -378,7 +413,7 @@ export function NovoComunicado() {
   }).map((p) => p.id)
   const toggle = <T,>(arr: T[], v: T) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v])
   return (
-    <Screen title="Novo comunicado" back footer={<Button full disabled={!title.trim() || !body.trim() || !recipients.length} icon={<Send size={17} />} onClick={() => { s.sendAnnouncement({ title, body, segment: { profiles, institutionIds: insts.length ? insts : undefined, ufs: ufs.length ? ufs : undefined }, recipients, channels: email ? ['app', 'email'] : ['app'] }); s.toast(`Comunicado enviado a ${recipients.length} pessoa(s)`); back() }}>Enviar para {recipients.length} pessoa(s)</Button>}>
+    <Screen title="Novo comunicado" back layout="narrow" footerAt="bottom" footer={<Button full disabled={!title.trim() || !body.trim() || !recipients.length} icon={<Send size={17} />} onClick={() => { s.sendAnnouncement({ title, body, segment: { profiles, institutionIds: insts.length ? insts : undefined, ufs: ufs.length ? ufs : undefined }, recipients, channels: email ? ['app', 'email'] : ['app'] }); s.toast(`Comunicado enviado a ${recipients.length} pessoa(s)`); back() }}>Enviar para {recipients.length} pessoa(s)</Button>}>
       <Field label="Título" htmlFor="nc-title"><Input id="nc-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex.: Inscrições abertas para o Estadual" /></Field>
       <Field label="Mensagem" htmlFor="nc-body"><Textarea id="nc-body" value={body} onChange={(e) => setBody(e.target.value)} className="min-h-32" /></Field>
       <Section title="Público" hint="Só aparecem pessoas do seu âmbito com cadastro ativo.">
@@ -395,6 +430,7 @@ export function NovoComunicado() {
 // ---------------- Auditoria ----------------
 
 export function Auditoria() {
+  const desktop = useDesktop()
   const c = useCtx()
   const [q, setQ] = useState('')
   const scope = scopeInstitutionIds(c)
@@ -402,8 +438,14 @@ export function Auditoria() {
   const list = c.db.audit.filter((a) => (scope === 'all' || (a.actingInstitutionId && scope.includes(a.actingInstitutionId)) || a.actorId === c.userId) && (!q || normalize(`${a.action} ${a.target} ${a.detail} ${personName(a.actorId)}`).includes(normalize(q))))
   return (
     <Screen title="Auditoria" back subtitle="Registro protegido: ninguém edita ou apaga entradas pelo app.">
-      <Search value={q} onChange={setQ} placeholder="Buscar ação, pessoa ou alvo" />
-      <Timeline items={list.slice(0, 80).map((a) => ({ id: a.id, title: <span><b className="font-semibold">{personName(a.actorId)}</b> · {a.action}</span>, text: [a.target, a.detail, a.actingInstitutionId && `em nome de ${instName(a.actingInstitutionId)}`].filter(Boolean).join(' · '), at: dateTime(a.at), tone: a.action.includes('Revog') || a.action.includes('Invalid') ? 'internal' : 'default' }))} />
+      <div className="lg:w-[420px]"><Search value={q} onChange={setQ} placeholder="Buscar ação, pessoa ou alvo" /></div>
+      {desktop && list.length > 0 ? <Table label="Auditoria" rows={list.slice(0, 150)} rowKey={(a) => a.id} columns={[
+        { head: 'Quando', cell: (a) => <span className="whitespace-nowrap text-[13px] text-muted tnum">{dateTime(a.at)}</span> },
+        { head: 'Quem', cell: (a) => <div className="flex items-center gap-2.5"><PersonAvatar id={a.actorId} size={28} /><span className="whitespace-nowrap font-medium">{personName(a.actorId)}</span></div> },
+        { head: 'Ação', cell: (a) => <span className={cx('font-medium', /Revog|Invalid/.test(a.action) && 'text-danger')}>{a.action}</span> },
+        { head: 'Alvo e detalhe', cell: (a) => <><div>{a.target}</div>{a.detail && <div className="text-[12.5px] text-muted">{a.detail}</div>}</> },
+        { head: 'Em nome de', cell: (a) => (a.actingInstitutionId ? instName(a.actingInstitutionId) : <span className="text-muted">—</span>) },
+      ]} /> : <Timeline items={list.slice(0, 80).map((a) => ({ id: a.id, title: <span><b className="font-semibold">{personName(a.actorId)}</b> · {a.action}</span>, text: [a.target, a.detail, a.actingInstitutionId && `em nome de ${instName(a.actingInstitutionId)}`].filter(Boolean).join(' · '), at: dateTime(a.at), tone: a.action.includes('Revog') || a.action.includes('Invalid') ? 'internal' : 'default' }))} />}
       {!list.length && <Empty icon={<ScrollText />} title="Nada encontrado" />}
     </Screen>
   )
@@ -416,7 +458,7 @@ function Bars({ data, unit = '' }: { data: { label: string; value: number; tone?
   return (
     <div className="flex flex-col gap-2.5" role="table" aria-label="Gráfico de barras">
       {data.map((d) => (
-        <div key={d.label} role="row" className="grid grid-cols-[minmax(0,118px)_1fr_auto] items-center gap-3" title={`${d.label}: ${d.value}${unit}`}>
+        <div key={d.label} role="row" className="grid grid-cols-[minmax(0,118px)_1fr_auto] lg:grid-cols-[190px_1fr_auto] items-center gap-3" title={`${d.label}: ${d.value}${unit}`}>
           <span role="rowheader" className="truncate text-[13px] text-muted">{d.label}</span>
           <span className="h-3 rounded-r-[4px] bg-surface-2"><span className={cx('block h-full rounded-r-[4px] transition-[width] duration-500', d.tone === 'danger' ? 'bg-danger' : 'bg-primary')} style={{ width: `${(d.value / max) * 100}%`, minWidth: d.value ? 4 : 0 }} /></span>
           <span role="cell" className="w-10 text-right text-[13px] font-semibold tnum">{d.value}{unit}</span>
@@ -448,12 +490,13 @@ export function Indicadores() {
   return (
     <Screen title="Indicadores" back subtitle={scopeLabel(c)} actions={<Button variant="ghost" size="sm" icon={<Info size={16} />} onClick={() => setRules(true)}>Regras</Button>}>
       <Segmented value={period} onChange={setPeriod} options={[{ value: '7', label: '7 dias' }, { value: '30', label: '30 dias' }, { value: '90', label: '90 dias' }]} />
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-4">
         <Stat label="Solicitações" value={ds.length} sub={`no período`} />
         <Stat label="1ª resposta (mediana)" value={firstResp < 24 ? `${Math.round(firstResp)} h` : `${(firstResp / 24).toFixed(1).replace('.', ',')} d`} sub={`${responded.length} respondidas`} />
         <Stat label="Tempo de atendimento" value={`${handling.toFixed(1).replace('.', ',')} d`} sub="média das concluídas" />
         <Stat label="Conclusões" value={`${pct(closed.length, ds.length)}%`} sub={`${closed.length} de ${ds.length}`} tone="ok" />
       </div>
+      <Grid>
       <Card>
         <div className="flex items-baseline justify-between"><h2 className="font-display text-[18px] font-semibold">Pendências por setor</h2><span className="text-[12.5px] font-semibold text-danger tnum">{late.length} vencida(s)</span></div>
         <div className="mt-3"><Bars data={[...bySector, ...(noSector ? [{ label: 'Sem setor (triagem)', value: noSector }] : [])]} /></div>
@@ -463,6 +506,7 @@ export function Indicadores() {
         <div className="mt-3"><Bars data={bySit} /></div>
       </Card>
       {byUf.length > 1 && <Card><h2 className="font-display text-[18px] font-semibold">Cadastros por UF</h2><div className="mt-3"><Bars data={byUf} /></div></Card>}
+      </Grid>
       <p className="text-[12.5px] text-muted">Atualizado em {dateTime(new Date().toISOString())}. {isStaff(c) ? 'Os números consolidados preservam as restrições dos registros de origem.' : 'Acesso individual aos registros somente quando permitido.'}</p>
       <Sheet open={rules} onClose={() => setRules(false)} title="Regras de cálculo">
         <KV items={[['Solicitações', 'Demandas criadas no período, por destinatário individual'], ['1ª resposta', 'Mediana entre a abertura e a primeira mensagem pública da equipe'], ['Atendimento', 'Média entre a abertura e a conclusão'], ['Vencidas', 'Em aberto, com prazo passado e sem suspensão'], ['Conclusões', 'Concluídas ÷ criadas no período']]} />

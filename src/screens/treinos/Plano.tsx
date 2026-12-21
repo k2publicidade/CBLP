@@ -1,3 +1,4 @@
+import { useDesktop } from '../../ui/useDesktop'
 import { useState } from 'react'
 import { Plus, Trash2, Users, CalendarRange, Target, Send, Pencil } from 'lucide-react'
 import { useApp } from '../../data/store'
@@ -11,6 +12,7 @@ import { Denied, ItemsEditor, STATE_DOT, execOf, sessionState } from './shared'
 
 export function PlanoView({ id }: { id: string }) {
   const c = useCtx()
+  const pc = useDesktop()
   const go = useGo()
   const db = c.db
   const plan = db.plans.find((p) => p.id === id)
@@ -26,15 +28,7 @@ export function PlanoView({ id }: { id: string }) {
 
   if (editing) return <PlanEditor initial={{ plan, sessions }} onDone={() => setEditing(false)} />
 
-  return (
-    <Screen title={plan.title} back eyebrow={plan.athleteIds.length > 1 ? 'Plano em grupo' : 'Plano individual'}
-      subtitle={<Pill tone={plan.status === 'publicado' ? 'ok' : 'neutral'} dot>{plan.status === 'publicado' ? `Publicado em ${date(plan.publishedAt)}` : 'Rascunho · visível só para você'}</Pill>}
-      footer={isCoach && plan.status === 'rascunho' ? (
-        <div className="flex gap-2">
-          <Button variant="secondary" full icon={<Pencil size={16} />} onClick={() => setEditing(true)}>Editar</Button>
-          <Button full icon={<Send size={16} />} disabled={!sessions.length} onClick={() => setConfirm(true)}>Publicar</Button>
-        </div>
-      ) : undefined}>
+  const info = (<>
       <KV items={[
         ['Objetivo', plan.goal],
         ['Período', `${date(plan.start)} a ${date(plan.end)}`],
@@ -42,7 +36,17 @@ export function PlanoView({ id }: { id: string }) {
         ['Sessões', String(sessions.length)],
       ]} />
       {isCoach && plan.status === 'publicado' && <p className="px-1 text-[12.5px] text-muted">Para alterar uma sessão publicada, abra a sessão e use “Editar”: uma nova versão é criada e os resultados anteriores ficam preservados.</p>}
-
+  </>)
+  return (
+    <Screen title={plan.title} back aside={pc ? info : undefined} eyebrow={plan.athleteIds.length > 1 ? 'Plano em grupo' : 'Plano individual'}
+      subtitle={<Pill tone={plan.status === 'publicado' ? 'ok' : 'neutral'} dot>{plan.status === 'publicado' ? `Publicado em ${date(plan.publishedAt)}` : 'Rascunho · visível só para você'}</Pill>}
+      footer={isCoach && plan.status === 'rascunho' ? (
+        <div className="flex gap-2">
+          <Button variant="secondary" full icon={<Pencil size={16} />} onClick={() => setEditing(true)}>Editar</Button>
+          <Button full icon={<Send size={16} />} disabled={!sessions.length} onClick={() => setConfirm(true)}>Publicar</Button>
+        </div>
+      ) : undefined}>
+      {!pc && info}
       <Section title="Praticantes" hint={plan.athleteIds.length > 1 ? 'Cada praticante registra a própria execução; alterações e resultados são individuais.' : undefined}>
         <List>
           {visibleAthletes.map((a) => {
@@ -126,7 +130,7 @@ function PlanEditor({ initial, presetAthleteId, onDone }: { initial?: { plan: Pl
   }
 
   return (
-    <Screen title={initial ? 'Editar plano' : 'Novo plano'} back={!onDone}
+    <Screen title={initial ? 'Editar plano' : 'Novo plano'} back={!onDone} layout="narrow"
       actions={onDone ? <Button size="sm" variant="ghost" onClick={onDone}>Cancelar</Button> : undefined}
       footer={<div className="flex gap-2"><Button variant="secondary" full onClick={() => save(false)}>Salvar rascunho</Button><Button full icon={<Send size={16} />} onClick={() => { setTried(true); valid ? setConfirm(true) : toast('Revise os campos destacados', 'danger') }}>Publicar</Button></div>}>
       <Field label="Nome do plano" htmlFor="pl-title" error={tried ? errors.title : undefined}><Input id="pl-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex.: Ciclo de força — dezembro" /></Field>

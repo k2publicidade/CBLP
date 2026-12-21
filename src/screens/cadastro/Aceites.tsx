@@ -78,7 +78,7 @@ export function Aceites() {
   // Menor com responsável cadastrado: quem revoga é o responsável, na conta dele.
   const guarded = who === c.userId && c.db.guardianships.some((g) => g.subjectId === who && g.kind === 'responsavel' && g.status === 'ativo')
   return (
-    <Screen title="Termos aceitos" back subtitle="Cada aceite guarda versão, data, hora e IP. O registro não muda: a revogação é anotada ao lado.">
+    <Screen title="Termos aceitos" back layout="narrow" subtitle="Cada aceite guarda versão, data, hora e IP. O registro não muda: a revogação é anotada ao lado.">
       {people.length > 1 && <Chips value={who} onChange={setWho} options={people.map((id) => ({ value: id, label: id === c.userId ? 'Eu' : firstName(personName(id)) }))} />}
       {inst && <p className="text-[13px] text-muted">Aceites feitos como representante de {inst.shortName}.</p>}
       <Section title="Valem hoje">

@@ -1,8 +1,10 @@
+import { cx } from '../../data/util'
+import { useDesktop } from '../../ui/useDesktop'
 import { useEffect, useRef, useState } from 'react'
 import { Play, Pause, FileText, Download, CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, Lock, ClipboardCheck } from 'lucide-react'
 import { useApp } from '../../data/store'
 import { useCtx, useNav } from '../../nav'
-import { Screen, Card, Button, Empty, Progress, Pill } from '../../ui'
+import { Screen, Section, List, Row, Card, Button, Empty, Progress, Pill } from '../../ui'
 import { KIND, allLessons, courseProgress, myEnrollment } from './shared'
 import { weekday, relDate } from '../../data/util'
 
@@ -14,6 +16,7 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).
 
 function AulaInner({ courseId, lessonId }: { courseId: string; lessonId: string }) {
   const c = useCtx()
+  const pc = useDesktop()
   const replace = useNav((s) => s.replace)
   const openLesson = useApp((s) => s.openLesson)
   const completeLesson = useApp((s) => s.completeLesson)
@@ -60,8 +63,20 @@ function AulaInner({ courseId, lessonId }: { courseId: string; lessonId: string 
 
   const markDone = () => { completeLesson(en!.id, lessonId); toast('Aula concluída') }
 
+  // No computador, a lista de aulas acompanha o vídeo na coluna da direita.
+  const aulas = co.modules.map((m, i) => (
+    <Section key={m.id} title={`Módulo ${i + 1} · ${m.title}`}>
+      <List>{m.lessons.map((l) => {
+        const feita = en!.completedLessonIds.includes(l.id)
+        return <Row key={l.id} title={<span className={cx(l.id === lessonId && 'font-semibold text-primary')}>{l.title}</span>} subtitle={`${KIND[l.kind].label} · ${l.minutes} min`} chevron={false}
+          onClick={l.id === lessonId ? undefined : () => replace({ name: 'aula', courseId, lessonId: l.id })}
+          trailing={feita ? <CheckCircle2 size={18} className="shrink-0 text-ok" aria-label="Concluída" /> : undefined} />
+      })}</List>
+    </Section>
+  ))
+
   return (
-    <Screen title={lesson.title} back eyebrow={`Módulo ${mIdx + 1} · ${mod.title}`}
+    <Screen title={lesson.title} back aside={pc ? aulas : undefined} eyebrow={`Módulo ${mIdx + 1} · ${mod.title}`}
       subtitle={<span className="flex items-center gap-2"><K.Icon size={15} />{K.label} · {lesson.minutes} min · aula {idx + 1} de {ls.length}</span>}
       footer={
         <div className="flex items-center gap-2">
@@ -122,7 +137,7 @@ function AulaInner({ courseId, lessonId }: { courseId: string; lessonId: string 
           <div className="flex items-start gap-3">
             <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-gold-soft text-warn"><CalendarClock size={22} /></span>
             <div className="min-w-0 flex-1">
-              <div className="eyebrow">Próximo encontro</div>
+              <div className="text-[13px] font-semibold text-muted">Próximo encontro</div>
               <div className="mt-0.5 font-display text-[20px] font-semibold capitalize">{weekday(relDate(7))} · 19h</div>
               <div className="text-[13px] text-muted">{lesson.minutes} min · o link de acesso aparece aqui 15 minutos antes.</div>
               <Button size="sm" variant="secondary" className="mt-3" onClick={() => toast('Lembrete criado: avisaremos 1 hora antes')}>Lembrar-me</Button>
