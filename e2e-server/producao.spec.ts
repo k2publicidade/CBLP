@@ -71,6 +71,8 @@ test('homologação: entrar tocando numa conta de demonstração', async ({ page
 test('cadastro novo com arquivos reais, confirmado pela entidade e analisado pela Secretaria', async ({ page, browser }, info) => {
   test.setTimeout(150_000)
   const n = Date.now() % 1e6
+  // Nome próprio por cadastro: os aparelhos testados em sequência usam a mesma base.
+  const nome = `Marina Teste ${String(n).replace(/\d/g, (d) => 'abcdefghij'[+d])}`
   const email = `novo.atleta${n}@exemplo.com`
   const foto = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
   const pdf = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF')
@@ -88,7 +90,9 @@ test('cadastro novo com arquivos reais, confirmado pela entidade e analisado pel
   await page.locator('#su-inst').selectOption((await page.locator('#su-inst option').filter({ hasText: /Força Carioca/ }).first().getAttribute('value'))!)
   await seguir.tap()
   await expect(page.getByRole('heading', { name: 'Dados pessoais' })).toBeVisible()
-  await exemplo.tap(); await seguir.tap()
+  await exemplo.tap()
+  await page.getByLabel('Nome completo').first().fill(nome)
+  await seguir.tap()
   await expect(page.getByRole('heading', { name: 'Dados do perfil' })).toBeVisible()
   await exemplo.tap(); await seguir.tap()
   await expect(page.getByRole('heading', { name: 'Documentos' })).toBeVisible()
@@ -117,7 +121,7 @@ test('cadastro novo com arquivos reais, confirmado pela entidade e analisado pel
   expect((await clube.request.get(`/api/files/${arquivo}`)).ok()).toBe(false)
   const acao = (p: Page, name: string, args: unknown) => p.request.post('/api/action', { data: { name, args, online: true }, headers: { Origin: 'http://127.0.0.1:8790' } })
   await clube.getByText(/vínculos? para confirmar/).first().tap()
-  await clube.getByRole('button', { name: /Marina Exemplo/ }).first().tap()
+  await clube.getByRole('button', { name: new RegExp(nome) }).first().tap()
   await clube.getByRole('button', { name: 'Confirmar vínculo' }).first().tap()
   const confirmar = clube.getByRole('dialog').getByRole('button', { name: /Confirmar/ })
   if (await confirmar.isVisible().catch(() => false)) await confirmar.tap()
@@ -128,7 +132,7 @@ test('cadastro novo com arquivos reais, confirmado pela entidade e analisado pel
   const sec = await outra(mail('p_rafael'))
   expect((await sec.request.get(`/api/files/${arquivo}`)).ok()).toBe(true)
   await sec.getByText(/\d+ cadastros? para analisar/).first().tap()
-  await sec.getByRole('button', { name: /Marina Exemplo/ }).first().tap()
+  await sec.getByRole('button', { name: new RegExp(nome) }).first().tap()
   await expect(sec.getByRole('button', { name: 'Aprovar', exact: true })).toBeDisabled()
   await page.reload()
   await expect(page.getByText('Cadastro em análise').first()).toBeVisible()
