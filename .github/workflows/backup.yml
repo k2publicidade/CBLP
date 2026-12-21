@@ -42,7 +42,7 @@ jobs:
           echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
       - uses: actions/setup-node@v4
         if: steps.segredos.outputs.ok == 'true'
-        with: { node-version: 20 }
+        with: { node-version: 22 }
       - name: Copiar banco
         if: steps.segredos.outputs.ok == 'true'
         run: BACKUP_DIR=backups UPLOAD_DIR=/nao-existe scripts/backup.sh

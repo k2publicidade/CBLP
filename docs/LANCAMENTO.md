@@ -5,11 +5,14 @@
 | Área | Situação |
 |---|---|
 | As 4 fases do briefing, 9 perfis, menor/responsável, comissão técnica, atuação em nome de instituição | Pronto |
-| Regras de permissão verificadas no servidor em cada ação e consulta | Pronto · 39 testes |
-| Servidor: login por código no e-mail, sessão segura, Postgres, auditoria imutável, arquivos com permissão | Pronto · 11 testes contra Postgres |
-| Vercel + Supabase: função serverless, várias instâncias ao mesmo tempo, arquivos no Supabase Storage, RLS | Pronto · 4 testes de concorrência entre instâncias |
-| Modo produção do app: cadastro com e-mail confirmado, envio real de arquivos, fila sem conexão, contas de demonstração na homologação | Pronto · 8 testes ponta a ponta |
-| Celulares: iPhone (WebKit) e Android (Chromium), tamanhos grande e pequeno | Pronto · 28 testes |
+| Regras de permissão verificadas no servidor em cada ação e consulta | Pronto · 69 testes |
+| Servidor: login por código no e-mail, sessão segura, Postgres, auditoria imutável, arquivos com permissão | Pronto · 20 testes contra Postgres |
+| Vercel + Supabase: função serverless, várias instâncias ao mesmo tempo, arquivos no Supabase Storage, RLS | Pronto · incluídos nos testes acima |
+| Modo produção do app: cadastro com e-mail confirmado, envio real de arquivos, fila sem conexão, contas de demonstração na homologação | Pronto · 10 testes ponta a ponta |
+| Cadastro de perfis: documentos por perfil, setores e cargos, termos LGPD, competições, mensagens, atendimentos | Pronto |
+| Versão de PC: menu lateral, tabelas, busca geral, telas em colunas, modo escuro | Pronto · 16 testes |
+| Celulares: iPhone (WebKit) e Android (Chromium), tamanhos grande e pequeno | Pronto · 44 testes |
+| Logo em vetor e animação de entrada (app e arquivos para o site) | Pronto · proposta, aguarda aprovação da CBLP |
 | PWA: instalável, ícones Android/iOS, funciona sem conexão, nunca guarda dados da API em cache | Pronto |
 | Estrutura de produção: cadastro de instituições, convites para a equipe, primeiro gestor automático | Pronto |
 | Termos de uso e política de privacidade | Minutas prontas, aguardam revisão jurídica |
@@ -30,7 +33,7 @@
 ## O que depende da CBLP
 
 ### Contas e acessos
-1. **Repositório no GitHub** da CBLP (ou da K2) para receber o código e rodar o CI.
+1. **Repositório no GitHub:** `k2publicidade/CBLP` (da K2), já com os testes automáticos.
 2. **Contas na Vercel e no Supabase** em nome da CBLP (ou da K2), com cartão. Produção exige planos pagos: **Vercel Pro**
    (o Hobby gratuito proíbe uso comercial) ≈ US$ 20/mês e **Supabase Pro** (backup diário, sem pausa) ≈ US$ 25/mês.
    Homologação pode ficar nos planos gratuitos. Confirmar valores atuais.
@@ -45,12 +48,12 @@
 
 ### Definições do briefing ("Definições antes da implementação")
 9. **Cadastro:** campos obrigatórios, documentos exigidos por perfil, regras de filiação e de representação de menores. O app usa padrões razoáveis que podem ser ajustados.
-10. **Demandas:** setores e catálogo de assuntos com prazos. O app vem com 6 setores e 11 tipos (lista em `src/data/seed.ts`).
+10. **Demandas:** setores e catálogo de assuntos com prazos. O app vem com 10 setores e 14 tipos (lista em `src/data/seed.ts`).
 11. **Treinamento:** limites de vídeo (sugerido 60 s / 100 MB) e alcance da comissão técnica.
 12. **Cursos:** usar o próprio app (recomendado) ou integrar uma plataforma externa.
 
 ### Conteúdo e dados reais
-13. **Identidade visual oficial:** logotipo da CBLP em vetor (SVG/PDF). Hoje há uma marca provisória (barra com anilhas).
+13. **Identidade visual oficial:** a logo criada para o sistema é uma proposta. Se a CBLP tiver logotipo oficial, enviar em vetor (SVG/PDF): troca-se um arquivo só.
 14. **Federações e entidades:** planilha com nome, sigla, CNPJ, UF, município e representantes, para carga inicial.
 15. **Base de atletas existente,** se houver, para importação em lote.
 16. **Conteúdo dos cursos e vídeos demonstrativos dos exercícios.**
@@ -60,6 +63,6 @@
 
 ## Fora do escopo desta entrega (conforme a proposta)
 
-- Competições, rankings, núcleos com mapa e assistente com IA.
+- Rankings, núcleos com mapa e assistente com IA.
 - Publicação nas lojas Apple e Google (a entrega é PWA instalável).
 - Notificações push com envio pelo servidor: a estrutura no aparelho existe; falta escolher o serviço e gerar as chaves.

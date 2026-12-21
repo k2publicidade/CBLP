@@ -1,7 +1,7 @@
 # Roteiro de aceite
 
 Baseado em *Critérios de aceite e definições funcionais* do briefing. Cada item tem um teste automatizado
-(`tests/` = regras, `tests-api/` = servidor, `e2e*/` = telas em iPhone e Android). Para a demonstração ao cliente,
+(`tests/` = regras, `tests-api/` = servidor, `e2e*/` = telas em iPhone, Android e computador). Para a demonstração ao cliente,
 use as contas de demonstração (homologação) indicadas.
 
 ## Fase 1 · Cadastro e vínculos
@@ -10,11 +10,31 @@ use as contas de demonstração (homologação) indicadas.
 |---|---|---|
 | Cadastrar pessoa (com responsável, se menor) | Criar conta | `permissoes › cadastro novo entra pendente` · `api › cadastro exige e-mail confirmado` |
 | Cadastrar instituição | Marcos (gestor), Roberto (federação) | `permissoes › CBLP cadastra federação…` |
-| Validar perfis e representação | Rafael (Registro) | `permissoes › só o Registro ou a gestão aprova` · `› aprovar representante ativa a representação` |
+| Validar perfis e representação | Rafael (Secretaria) | `permissoes › só o Registro ou a gestão aprova` · `› aprovar representante ativa a representação` |
 | Acumular funções sem duplicidade | Carlos (treinador + árbitro) | `permissoes › só o gestor concede funções` |
 | Importar lote com pendências | Tatiane (entidade) | `permissoes › importação em lote só no âmbito e sempre pendente` |
 | Identificação digital | Ana (atleta) | `mobile › carteirinha e conferência` · `api › conferência pública mostra só o mínimo` |
 | Revogar acesso ao encerrar vínculo | Rafael | `permissoes › transferência aprovada encerra o vínculo anterior…` |
+
+### Cadastro de perfis (documento complementar)
+
+| Demonstração | Conta | Teste |
+|---|---|---|
+| Criar conta em 7 etapas, com documentos do perfil e aceites | Criar conta | `mobile › cadastro de atleta: sete etapas…` · `cadastro › exige os campos, os documentos…` |
+| Entidade confirma o vínculo e a Secretaria confere, exige ou aprova | Tatiane → Rafael (cadastro de Yuri) | `cadastro › fluxo completo: pendente → … → ativo` |
+| Corrigir uma exigência e reenviar | João | `cadastro › fluxo completo…` |
+| Registro vencido e renovação | Bruno | `cadastro › fim da validade do atestado vence o registro…` |
+| Integridade pede suspensão; acessos a documentos | Denise | `cadastro › Integridade pede a suspensão…` · `› abrir documento fica registrado…` |
+| Setores, supervisor e auxiliar | Marcos | `cadastro › cada setor tem 1 Supervisor e 1 Auxiliar…` |
+| Competições: inscrição, escala e resultados | Igor, Tatiane, Fernanda | `cadastro › iniciante inscrito em campeonato passa a atleta…` |
+| Mensagens entre perfis | Ana, Carlos | `mobile › mensagem do treinador chega ao atleta` |
+
+### Versão de computador
+
+| Demonstração | Conta | Teste |
+|---|---|---|
+| Menu lateral, tabelas e janelas | Marcos | `desktop › todas as telas do menu abrem e cabem na janela` |
+| Busca geral (Ctrl+K) | Marcos | `desktop › busca geral com Ctrl+K leva à pessoa` |
 
 ## Fase 2 · Demandas
 

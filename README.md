@@ -4,7 +4,8 @@ Aplicativo da Confederação Brasileira de Levantamento de Pesos, construído a 
 Um cadastro único atende às quatro fases: **Cadastro e vínculos**, **Gestão de demandas**, **Treinamento** e **Cursos**,
 com os 9 perfis de acesso, representação de menores, comissão técnica e atuação em nome de federações e entidades.
 
-É um **PWA**: funciona no navegador do celular (Android e iPhone) e do computador, e pode ser instalado na tela inicial.
+No **computador** abre como sistema de PC: menu lateral, tabelas, busca geral (Ctrl+K) e telas em colunas. No **celular**
+abre como app (PWA) e pode ser instalado na tela inicial. É o mesmo endereço: a tela escolhe o layout (PC a partir de 1024 px).
 
 ## Como funciona
 
@@ -39,12 +40,19 @@ npm install
 
 | Comando | Cobertura |
 |---|---|
-| `npm test` | 39 testes de permissão, visibilidade, migração do banco e conexão |
-| `npm run test:api` | 11 testes da API real (login, permissões, arquivos, persistência) + 4 de concorrência entre duas instâncias; com `TEST_DATABASE_URL` usa Postgres |
-| `npm run test:mobile` | 28 testes em iPhone 15, iPhone SE (WebKit) e Pixel 7, Galaxy S9+ (Chromium) |
-| `npm run test:e2e:servidor` | 8 testes ponta a ponta no modo produção, em iPhone e Android |
+| `npm test` | 69 testes de cadastro, permissão, visibilidade, termos, migração do banco e conexão |
+| `npm run test:api` | 20 testes da API real (login, permissões, arquivos, persistência e concorrência entre duas instâncias); com `TEST_DATABASE_URL` usa Postgres |
+| `npm run test:mobile` | 60 testes de tela: iPhone 15, iPhone SE (WebKit), Pixel 7, Galaxy S9+ (Chromium), PC (1440 px) e notebook (1100 px) |
+| `npm run test:pc` | Só os 16 do computador |
+| `npm run test:e2e:servidor` | 10 testes ponta a ponta no modo produção, em iPhone e Android |
 
 O GitHub Actions (`.github/workflows/ci.yml`) roda tudo a cada envio.
+
+## Marca
+
+O símbolo está em um arquivo só, `src/ui/logo-path.json`. `npm run gerar:icones` recria os ícones do app e as versões
+animadas para usar em outros sites: `public/logo-animada-clara.svg` (fundo escuro) e `public/logo-animada-escura.svg` (fundo claro),
+ambas com `<img src="…">`. Os textos dos termos ficam em `src/data/termos.ts`; `npm run gerar:termos` atualiza as páginas públicas.
 
 ## Documentação
 
@@ -61,7 +69,8 @@ O GitHub Actions (`.github/workflows/ci.yml`) roda tudo a cada envio.
 | `src/domain/` | Regras de negócio, visibilidade, conferência pública |
 | `src/data/` | Tipos, permissões, store do app, conexão com a API, dados de demonstração |
 | `src/screens/` | Telas por módulo |
-| `src/ui/` | Design system (claro/escuro) |
+| `src/ui/` | Design system (claro/escuro), logo e animação de entrada |
+| `src/shell/` | Estrutura da versão de PC: menu lateral, barra de topo e busca |
 | `server/` | API (Hono), login por código, Postgres, arquivos |
 | `tests/`, `tests-api/`, `e2e/`, `e2e-server/` | Testes |
 | `scripts/` | Backup, restauração verificada, scripts para Windows |

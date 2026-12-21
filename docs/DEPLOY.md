@@ -39,13 +39,18 @@ Tempo estimado: 20 minutos por ambiente. Nada precisa ser instalado no computado
    Atalho: em vez de `DATABASE_URL`, `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY`, dá para usar a aba **Storage → Supabase**
    da Vercel, que cria e liga o projeto Supabase e preenche `POSTGRES_URL`, `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY`.
    O app aceita `POSTGRES_URL` no lugar de `DATABASE_URL`. Escolha a região São Paulo.
+   Sem nenhuma dessas variáveis o projeto publica a **demonstração** (dados de exemplo no navegador, sem banco). Depois de
+   cadastrá-las, use **Deployments → ⋯ → Redeploy** para ligar o sistema ao banco. Se faltar alguma, `/api/health` diz qual.
 3. **Deploy.** Ao terminar, abra `https://<projeto>.vercel.app/api/health`. Deve responder
    `{"ok":true,"storage":"postgres","files":"supabase",...}`.
-4. Homologação: abra o endereço do projeto, entre com qualquer e-mail da demonstração (ex. o da presidência mostrado
-   na tela de entrada) e o código aparece na própria tela.
+4. Homologação: abra o endereço do projeto e toque numa das contas de demonstração, ou entre com o e-mail de uma delas
+   (o código aparece na própria tela).
 5. Produção: **Settings → Domains** → `app.cblp.org.br` e crie no DNS o registro indicado (CNAME). HTTPS é automático.
    Entre com o `ADMIN_EMAIL`: o código chega no e-mail. Como gestor, cadastre as federações em **Gestão → Instituições**
    e convide a equipe interna em **Gestão → Cadastros → Convidar pessoa**.
+
+A Vercel só publica envios cujo autor ela reconhece no GitHub. Junte as mudanças ao `main` pelo botão **Merge** do GitHub,
+com a conta `k2publicidade`: assim a publicação sai sozinha. Os envios do branch de trabalho aparecem como bloqueados na Vercel, e isso é esperado.
 
 Cada envio para o branch `main` publica nos dois projetos. Para publicar produção só manualmente, em
 `cblp-producao` → **Settings → Git** → desligue o deploy automático e use **Deployments → Redeploy** depois de conferir
