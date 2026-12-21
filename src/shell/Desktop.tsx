@@ -118,12 +118,14 @@ function Palette({ onClose }: { onClose: () => void }) {
   const hits = useMemo<Hit[]>(() => {
     const t = normalize(q.trim())
     const ok = (s: string) => normalize(s).includes(t)
+    // Quem começa com o texto digitado ("Ana") vem antes de quem só o contém ("Juliana").
+    const first = (s: string) => (` ${normalize(s)}`.includes(` ${t}`) ? 0 : 1)
     const pages = [...menuFor(c).flatMap((g) => g.items), ...extraPages(c)].filter((i) => !t || ok(i.label))
     const out: Hit[] = pages.slice(0, t ? 5 : 9).map((i) => ({ key: `t-${i.label}`, group: 'Telas', icon: <i.icon size={17} />, title: i.label, route: i.route }))
     if (t.length < 2) return out
     const manages = isStaff(c) || has(c, 8, 9)
     if (manages) {
-      c.db.people.filter((p) => ok(`${p.name} ${p.cblpId ?? ''} ${p.email}`) && canViewPerson(c, p.id)).slice(0, 6).forEach((p) => out.push({ key: p.id, group: 'Pessoas', icon: <PersonAvatar id={p.id} size={28} />, title: p.name, sub: [p.cblpId, p.city && `${p.city}/${p.uf}`].filter(Boolean).join(' · '), route: { name: 'pessoa', id: p.id } }))
+      c.db.people.filter((p) => ok(`${p.name} ${p.cblpId ?? ''} ${p.email}`) && canViewPerson(c, p.id)).sort((a, b) => first(a.name) - first(b.name)).slice(0, 6).forEach((p) => out.push({ key: p.id, group: 'Pessoas', icon: <PersonAvatar id={p.id} size={28} />, title: p.name, sub: [p.cblpId, p.city && `${p.city}/${p.uf}`].filter(Boolean).join(' · '), route: { name: 'pessoa', id: p.id } }))
       c.db.institutions.filter((i) => ok(`${i.shortName} ${i.name}`)).slice(0, 5).forEach((i) => out.push({ key: i.id, group: 'Instituições', icon: <Building2 size={17} />, title: i.shortName, sub: i.name, route: { name: 'instituicao', id: i.id } }))
     }
     c.db.demands.filter((d) => ok(`${d.protocol} ${d.subject}`) && canViewDemand(c, d)).slice(0, 6).forEach((d) => out.push({ key: d.id, group: 'Demandas', icon: <Inbox size={17} />, title: d.subject, sub: `${d.protocol} · ${DEMAND_STATUS[d.status].label}`, route: { name: 'demanda', id: d.id } }))
@@ -141,7 +143,7 @@ function Palette({ onClose }: { onClose: () => void }) {
         <div className="flex items-center gap-3 border-b border-line px-5">
           <Search size={19} className="text-muted" />
           <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nome, matrícula, protocolo ou tela" aria-label="Buscar no sistema" role="combobox" aria-expanded aria-controls="busca-lista" aria-activedescendant={hits[at] && `busca-${at}`}
-            className="h-14 flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted"
+            className="h-14 flex-1 bg-transparent text-[16px] !outline-none placeholder:text-muted"
             onKeyDown={(e) => {
               if (e.key === 'ArrowDown') { e.preventDefault(); setAt((n) => Math.min(n + 1, hits.length - 1)) }
               else if (e.key === 'ArrowUp') { e.preventDefault(); setAt((n) => Math.max(n - 1, 0)) }

@@ -15,7 +15,7 @@ async function entrar(page: Page, email: string) {
 test('login por código, demanda aberta pela atleta chega à fila da equipe', async ({ page, browser }, info) => {
   const assunto = `Dúvida sobre anuidade ${info.project.name}`
   await entrar(page, 'anabeatriz.costa@email.com')
-  await expect(page.getByText('Ana', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /, Ana$/ })).toBeVisible()
   await page.getByRole('button', { name: 'Nova solicitação' }).first().tap()
   await page.getByRole('button', { name: /Dúvida ou orientação/ }).tap()
   await page.locator('#nd-subject').fill(assunto)

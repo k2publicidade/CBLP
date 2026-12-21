@@ -13,6 +13,7 @@
     "test:mobile": "playwright test",
     "test:ios": "playwright test --project=\"iPhone 15\" --project=\"iPhone SE\"",
     "test:android": "playwright test --project=\"Pixel 7\" --project=\"Galaxy S9+\"",
+    "test:pc": "playwright test --project=PC --project=Notebook",
     "test:mobile:report": "playwright show-report",
     "ver:iphone": "playwright open --browser=webkit --device=\"iPhone 15\" http://localhost:5173",
     "ver:iphone-se": "playwright open --browser=webkit --device=\"iPhone SE\" http://localhost:5173",
@@ -25,6 +26,8 @@
     "build:app": "tsc --noEmit && vite build --mode server",
     "test:api": "vitest run --config vitest.api.config.ts",
     "test:e2e:servidor": "playwright test --config playwright.server.config.ts",
+    "gerar:icones": "node scripts/gerar-icones.mjs",
+    "gerar:termos": "tsx scripts/gerar-termos.ts",
     "db:migration": "node --import tsx scripts/gerar-migracao.mjs"
   },
   "dependencies": {

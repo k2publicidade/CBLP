@@ -273,7 +273,7 @@ export function Home() {
             <div className="flex items-center gap-3 py-2">
               <button onClick={() => reset({ name: 'conta' })} aria-label="Minha conta"><Avatar name={me.name} hue={me.avatarHue} photo={me.photo} size={46} /></button>
               <div className="min-w-0 flex-1">
-                <div className="truncate font-display text-[24px] font-bold leading-tight">{greeting()}, {firstName(me.name)}</div>
+                <h1 className="truncate font-display text-[24px] font-bold leading-tight">{greeting()}, {firstName(me.name)}</h1>
                 <div className="truncate text-[13px] text-brand-ink/70">{roles.join('  ·  ')}</div>
               </div>
               <IconButton label="Notificações" badge={unread} className="!text-brand-ink hover:!bg-white/10" onClick={() => go({ name: 'notificacoes' })}><Bell size={22} /></IconButton>

@@ -6,7 +6,7 @@ export default defineConfig({
   timeout: 60_000,
   workers: 1,
   reporter: [['list']],
-  use: { baseURL: 'http://127.0.0.1:8790', trace: 'off', locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' },
+  use: { baseURL: 'http://127.0.0.1:8790', trace: 'off', locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', contextOptions: { reducedMotion: 'reduce' } },
   projects: [
     { name: 'iPhone 15', use: { ...devices['iPhone 15'] } },
     { name: 'Pixel 7', use: { ...devices['Pixel 7'] } },

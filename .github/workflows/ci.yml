@@ -33,7 +33,7 @@ jobs:
           RESTORE_ADMIN_URL=postgres://cblp:cblp@localhost:5432/postgres BACKUP_DIR=/tmp/bk scripts/verificar-restauracao.sh
       - name: Navegadores de teste
         run: npx playwright install --with-deps chromium webkit
-      - name: Celulares (iPhone/WebKit e Android/Chromium)
+      - name: Computador e celulares (Chromium e WebKit)
         run: npm run test:mobile
       - name: Ponta a ponta no modo produção
         run: npm run test:e2e:servidor
