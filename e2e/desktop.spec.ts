@@ -92,6 +92,23 @@ test('atleta abre uma solicitação', async ({ page }) => {
   await nadaEstoura(page, 'demanda')
 })
 
+test('outras demandas: aparece também para quem já tinha a demonstração salva', async ({ page }) => {
+  await entrar(page, 'Ana Beatriz')
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('cblp-app-v2')!)
+    s.state.db.demandTypes = s.state.db.demandTypes.filter((t: { id: string }) => t.id !== 't_outros')
+    localStorage.setItem('cblp-app-v2', JSON.stringify(s))
+  })
+  await page.reload()
+  await page.getByRole('button', { name: 'Nova solicitação' }).click()
+  await page.getByRole('button', { name: /Outras demandas/ }).click()
+  await page.locator('#nd-subject').fill('Assunto fora da lista')
+  await page.locator('#nd-desc').fill('Preciso falar sobre um tema que não aparece na lista.')
+  await page.getByRole('button', { name: 'Enviar solicitação' }).click()
+  await titulo(page, 'Assunto fora da lista')
+  await expect(page.getByText('Outras demandas').first()).toBeVisible()
+})
+
 test('abertura animada aparece uma vez por sessão e some sozinha', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await entrar(page, 'Ana Beatriz')

@@ -5,7 +5,7 @@ import type {
   Priority, Route, Session, Situacao, VideoUpload,
 } from './types'
 import { uid } from './util'
-import { type Db, seedDb, emptyDb } from './db'
+import { type Db, seedDb, emptyDb, completarAssuntos } from './db'
 import { apply, expireRegistrations, Forbidden, Invalid, type ActionName, type ActionArgs, type ActionResult, type SignupArgs } from '../domain/actions'
 import { api, ApiError, SERVER_MODE } from './backend'
 
@@ -293,6 +293,10 @@ export const useApp = create<AppState>()(persist((set, get) => {
 }, {
   name: SERVER_MODE ? 'cblp-app-server-v2' : 'cblp-app-v2',
   storage: createJSONStorage(() => safeStorage),
+  merge: (salvo, atual) => {
+    const s = { ...atual, ...(salvo as Partial<AppState> | undefined) }
+    return SERVER_MODE || !s.db ? s : { ...s, db: completarAssuntos(s.db) }
+  },
   // Em modo servidor guardamos no aparelho só o necessário para uso sem conexão (dados do próprio usuário, já filtrados pelo servidor).
   partialize: (s) => ({ db: s.db, userId: s.userId, actingInstitutionId: s.actingInstitutionId, online: s.online, theme: s.theme, seenOnboarding: s.seenOnboarding, lastSyncAt: s.lastSyncAt, outbox: s.outbox }),
 }))

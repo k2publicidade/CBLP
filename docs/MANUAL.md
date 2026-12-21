@@ -15,7 +15,7 @@
 - **Carteirinha:** Início → *Carteirinha digital*. Mostre o QR para conferência. Se a situação mudar, a carteirinha muda junto.
 - **Documentos:** Conta → *Meus documentos*. Envie atestado e identidade; acompanhe análise e validade.
 - **Treinos:** aba *Treinos* → *Registrar treino*. Marque feito/parcial/não feito, carga, esforço (1 a 10) e, se quiser, um vídeo de até 60 s.
-- **Solicitações:** aba *Demandas* → *Nova solicitação*. Acompanhe pelo protocolo e responda quando pedirem complemento.
+- **Solicitações:** aba *Demandas* → *Nova solicitação*. Se o assunto não estiver na lista, escolha **Outras demandas**. Acompanhe pelo protocolo e responda quando pedirem complemento.
 - **Cursos:** aba *Cursos* → Catálogo. O app retoma de onde você parou; o certificado sai ao cumprir os critérios.
 
 ## Responsável por menor
